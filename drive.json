@@ -3,6 +3,9 @@
   "folder": "1dSImFEE7iPSM21Q_WpwFhypb588XGtFT",
   "notebooks": {
     "it/crittografia/01-cifrario-di-cesare-python.ipynb": "1Omh79GVptFie4elOHNgHzGRB_LPT1Jns",
-    "en/cryptography/01-caesar-cipher-python.ipynb": "1cn_WgefAKBfDJCX5leYg-V00n15fPWKJ"
+    "en/cryptography/01-caesar-cipher-python.ipynb": "1cn_WgefAKBfDJCX5leYg-V00n15fPWKJ",
+    "fr/cryptographie/01-chiffre-de-cesar-python.ipynb": "1xltWiuyvZnJ8zfmtd95PW3sINPzHGcfd",
+    "de/kryptografie/01-caesar-chiffre-python.ipynb": "1Natg3lRC0FdC31w0Wq8_VUQHqn1BxHIC",
+    "sr/kriptografija/01-cezarova-sifra-python.ipynb": "1ilaQR1vRx3_nuxPu9ofTST0XNr2kUdOZ"
   }
 }
