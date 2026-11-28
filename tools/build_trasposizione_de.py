@@ -79,35 +79,42 @@ Die Buchstaben bleiben dieselben, nur die **Reihenfolge** ändert sich. Wir begi
 """),
     code('''
 def normalisiere(text):
-    """Nur Buchstaben A-Z in Grossschreibung: Umlaute als AE/OE/UE, ß als SS, sonst nichts."""
+    """Text -> nur Buchstaben A-Z in Großschreibung: Umlaute als AE/OE/UE, ß als SS, sonst nichts."""
+    # Umlaute und ß werden ausgeschrieben, damit sie nicht einfach verschwinden
     text = text.upper().replace("Ä", "AE").replace("Ö", "OE").replace("Ü", "UE").replace("ß", "SS")
-    text = text.replace("ẞ", "SS")
+    text = text.replace("ẞ", "SS")    # das große ẞ (selten) ebenso
+    # nur Zeichen zwischen A und Z behalten: Leerzeichen und Satzzeichen fallen weg
     return "".join(c for c in text if "A" <= c <= "Z")
 
 def schluessel_reihenfolge(schluessel):
-    """Nummern der Spalten in der Reihenfolge, in der sie gelesen werden.
+    """Schlüsselwort -> Nummern der Spalten (ab 0) in der Reihenfolge, in der sie gelesen werden.
     Gleiche Buchstaben: zuerst der weiter links stehende."""
     schluessel = normalisiere(schluessel)
+    # sortiert die Spaltennummern nach (Buchstabe, Nummer): alphabetisch, bei Gleichheit von links nach rechts
     return sorted(range(len(schluessel)), key=lambda i: (schluessel[i], i))
 
 def verschluessele(text, schluessel):
-    """Schreibt den Text zeilenweise unter den Schluessel und liest die Spalten in Schluesselreihenfolge."""
+    """(Text, Schlüsselwort) -> Geheimtext: Text zeilenweise unter den Schlüssel schreiben, Spalten in Schlüsselreihenfolge lesen."""
     text = normalisiere(text)
-    n = len(normalisiere(schluessel))
+    n = len(normalisiere(schluessel))    # Anzahl der Spalten = Länge des Schlüssels
+    # text[spalte::n] nimmt jeden n-ten Buchstaben ab der Spalte, also genau diese Spalte von oben nach unten
     return "".join(text[spalte::n] for spalte in schluessel_reihenfolge(schluessel))
 
 def entschluessele_mit_reihenfolge(geheimtext, reihenfolge):
-    """Setzt die Spalten wieder zusammen, wenn man die Reihenfolge kennt, in der sie gelesen wurden."""
+    """(Geheimtext, Spaltenreihenfolge) -> Klartext: setzt die Spalten wieder zusammen."""
     n = len(reihenfolge)
+    # divmod liefert Quotient und Rest zugleich: volle Zeilen, und wie viele Buchstaben in die letzte (unvollständige) Zeile kommen
     volle_zeilen, rest = divmod(len(geheimtext), n)
     spalten, start = {}, 0
     for spalte in reihenfolge:
-        laenge = volle_zeilen + (1 if spalte < rest else 0)  # die linken Spalten sind laenger
+        laenge = volle_zeilen + (1 if spalte < rest else 0)  # die linken Spalten sind länger
         spalten[spalte] = geheimtext[start:start + laenge]
         start += laenge
+    # Zeile für Zeile wieder zusammensetzen: aus jeder Spalte der Buchstabe der Zeile r (die letzte Zeile ist evtl. kürzer)
     return "".join(spalten[c][r] for r in range(volle_zeilen + 1) for c in range(n) if r < len(spalten[c]))
 
 def entschluessele(geheimtext, schluessel):
+    """(Geheimtext, Schlüsselwort) -> Klartext."""
     return entschluessele_mit_reihenfolge(geheimtext, schluessel_reihenfolge(schluessel))
 
 geheimtext = verschluessele("Ein Telegramm kommt am Abend", "HAHN")
@@ -119,13 +126,15 @@ Das Ergebnis `ILAOAEEERKTBNEMMMNTGMMAD` ist das Beispiel aus dem Artikel. Damit 
 """),
     code('''
 def zeige_gitter(text, schluessel):
+    """Druckt den Text als Gitter unter dem Schlüssel, mit den Spalten in Leseordnung nummeriert."""
     text, schluessel = normalisiere(text), normalisiere(schluessel)
     n = len(schluessel)
+    # enumerate nummeriert die Leseordnung ab 1: Spalte -> an wievielter Stelle sie gelesen wird
     nummern = {spalte: pos + 1 for pos, spalte in enumerate(schluessel_reihenfolge(schluessel))}
     print("  ".join(schluessel))
     print("  ".join(str(nummern[i]) for i in range(n)))
     print("-" * (3 * n - 2))
-    for r in range(0, len(text), n):
+    for r in range(0, len(text), n):    # in Schritten von n Buchstaben: eine Zeile des Gitters pro Schritt
         print("  ".join(text[r:r + n]))
 
 zeige_gitter("Ein Telegramm kommt am Abend", "HAHN")
@@ -149,6 +158,8 @@ Die Transposition macht das Gegenteil: **Die Buchstaben sind die des Originals**
 Das ist ein wertvoller Hinweis: Hat ein Geheimtext die Häufigkeiten eines deutschen Textes, ist aber unlesbar, wurden die Buchstaben wahrscheinlich nur durcheinandergewürfelt.
 
 Wir vergleichen drei Texte: das Original, denselben Text transponiert und denselben Text mit Caesar verschlüsselt. Als Maß nehmen wir das Chi-Quadrat aus Teil 1: Je kleiner es ist, desto mehr hat der Text die Häufigkeiten des Deutschen.
+
+Für Caesar rechnen wir mit Buchstaben wie in Teil 1: A = 0 bis Z = 25 (Computer kennen Buchstaben nur als Nummern, in Unicode hat das A die Nummer 65; die Konstante `ORD_A` hält sie fest). Nach dem Z geht es wieder bei A weiter, dafür sorgt `% 26`.
 """),
     code(f'''
 from collections import Counter
@@ -158,19 +169,38 @@ ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DEUTSCH = {FREQ_LITERAL}
 
 def haeufigkeiten(text):
+    """Text -> Liste mit dem Prozentanteil jedes Buchstabens A-Z."""
     buchstaben = normalisiere(text)
-    zaehler = Counter(buchstaben)
+    zaehler = Counter(buchstaben)    # Counter zählt, wie oft jeder Buchstabe vorkommt (nicht vorhandene: 0)
     return [100 * zaehler[b] / len(buchstaben) for b in ALPHABET]
 
 def chi_quadrat(text):
+    """Text -> Chi-Quadrat gegenüber den deutschen Häufigkeiten: je kleiner, desto deutscher."""
+    # für jeden Buchstaben: (beobachtet - erwartet)^2 / erwartet, alles aufsummiert
     return sum((o - DEUTSCH[b]) ** 2 / DEUTSCH[b] for o, b in zip(haeufigkeiten(text), ALPHABET))
 
 def vokalanteil(text):
+    """Text -> Prozentanteil der Vokale."""
     buchstaben = normalisiere(text)
+    # c in "AEIOU" ist True oder False; sum zählt die True (jedes zählt als 1)
     return 100 * sum(c in "AEIOU" for c in buchstaben) / len(buchstaben)
 
+ORD_A = ord("A")  # In Unicode ist ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def buchstabe_zu_zahl(buchstabe):
+    """A -> 0, B -> 1, ... Z -> 25."""
+    return ord(buchstabe) - ORD_A
+
+def zahl_zu_buchstabe(zahl):
+    """0 -> A, ... 25 -> Z; das % 26 sorgt dafür, dass es nach dem Z wieder bei A weitergeht."""
+    return chr(zahl % 26 + ORD_A)
+
 def caesar(text, schluessel):
-    return "".join(chr((ord(c) - 65 + schluessel) % 26 + 65) for c in normalisiere(text))
+    """(Text, Verschiebung) -> Text, jeder Buchstabe um 'schluessel' Stellen im Alphabet verschoben."""
+    return "".join(zahl_zu_buchstabe(buchstabe_zu_zahl(c) + schluessel) for c in normalisiere(text))
+
+# Z um 1 verschoben: 25 + 1 = 26, 26 % 26 = 0 -> A
+print("Z um 1 verschoben:", buchstabe_zu_zahl("Z"), "+ 1 =", buchstabe_zu_zahl("Z") + 1, "->", caesar("Z", 1))
 
 original = ("Herr Kommandant, wir haben heute Nacht eine lange Nachricht der feindlichen Funkstation aufgefangen. "
             "Der Text spricht von Schiffen, die im Morgengrauen den Hafen verlassen, und von Truppen auf dem Marsch zur Grenze. "
@@ -197,6 +227,7 @@ Aber Vorsicht: Es ist ein Hinweis, kein Beweis. Bei sehr wenig Text schwanken di
 import matplotlib.pyplot as plt
 
 fig, achsen = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
+# zip geht die drei Achsen, die drei Texte und die drei Farben gemeinsam durch
 for achse, (name, text), farbe in zip(achsen, proben.items(), ["#c9a227", "#444", "#888"]):
     achse.bar(list(ALPHABET), haeufigkeiten(text), color=farbe)
     achse.set_title(name + " (%)")
@@ -218,7 +249,10 @@ BIGRAMME = {BIGRAM_LITERAL}
 GESAMT = {BIGRAM_TOTAL}
 
 def punktzahl(text):
-    """Summe der Log-Wahrscheinlichkeiten der Bigramme (mit +1 auf allen 676 möglichen Paaren)."""
+    """Text -> Punktzahl: Summe der Log-Wahrscheinlichkeiten seiner Bigramme. Höher = deutscher."""
+    # Wahrscheinlichkeit eines Paares = (wie oft gesehen + 1) / (Gesamtzahl + 676). Das +1 verhindert Wahrscheinlichkeit null
+    # bei nie gesehenen Paaren. Der Logarithmus macht aus dem Produkt vieler Wahrscheinlichkeiten eine Summe, die der
+    # Computer ohne Rundung auf null verarbeitet
     return sum(math.log((BIGRAMME.get(text[i:i + 2], 0) + 1) / (GESAMT + 676))
                for i in range(len(text) - 1))
 
@@ -235,9 +269,11 @@ abgefangen = verschluessele("Die Funkstation wiederholt die Nachricht jede Nacht
 print(abgefangen, len(abgefangen), "Buchstaben")
 
 kandidaten = []
+# permutations(range(6)) liefert alle 720 Anordnungen der Spaltennummern 0-5
 for reihenfolge in permutations(range(6)):
     text = entschluessele_mit_reihenfolge(abgefangen, list(reihenfolge))
     kandidaten.append((punktzahl(text), reihenfolge, text))
+# Tupel werden nach dem ersten Element (der Punktzahl) sortiert; reverse=True legt die höchste nach oben
 kandidaten.sort(reverse=True)
 
 print(len(kandidaten), "Reihenfolgen ausprobiert")
@@ -253,7 +289,8 @@ Mit 6 Spalten funktioniert das. Und mit 8, 10, 15?
 from math import factorial
 
 def tausender(zahl):
-    """1234567 -> '1.234.567' (deutsche Schreibweise)."""
+    """Zahl -> Text mit Punkten als Tausendertrenner: 1234567 -> '1.234.567'."""
+    # f"{zahl:,.0f}" setzt Kommas als Trenner (englisch); replace macht daraus deutsche Punkte
     return f"{zahl:,.0f}".replace(",", ".")
 
 for n in (5, 6, 8, 10, 12, 15, 20):
@@ -284,12 +321,12 @@ lang = verschluessele(original, "DAMPFBOOT")
 n = 9
 
 def steige(geheimtext, n, zufall):
-    """Ein Aufstieg: eine Spalte herausnehmen und woanders einsetzen, den Zug behalten, wenn die Punktzahl steigt."""
+    """(Geheimtext, Spaltenzahl, Zufallsgenerator) -> (Punktzahl, Reihenfolge) am Ende eines Aufstiegs."""
     reihenfolge = list(range(n))
-    zufall.shuffle(reihenfolge)
+    zufall.shuffle(reihenfolge)    # zufälliger Start: jeder Aufstieg beginnt woanders im „Gebirge“
     beste = punktzahl(entschluessele_mit_reihenfolge(geheimtext, reihenfolge))
     verbessert = True
-    while verbessert:
+    while verbessert:    # weitermachen, solange im letzten Durchgang ein Zug geholfen hat
         verbessert = False
         for i in range(n):
             for j in range(n):
@@ -298,12 +335,13 @@ def steige(geheimtext, n, zufall):
                 versuch = reihenfolge[:]
                 versuch.insert(j, versuch.pop(i))   # Spalte i an die Stelle j schieben
                 p = punktzahl(entschluessele_mit_reihenfolge(geheimtext, versuch))
-                if p > beste:
+                if p > beste:    # den Zug nur behalten, wenn die Punktzahl steigt: immer bergauf, nie zurück
                     beste, reihenfolge, verbessert = p, versuch, True
     return beste, reihenfolge
 
 zufall = random.Random(42)  # fester Startwert: bei jedem Lauf dasselbe Ergebnis
 bestes_gesamt = (float("-inf"), None)
+# viele Neustarts: ein einzelner Aufstieg kann auf einem „Zwischengipfel“ hängen bleiben, unter vielen kommt einer ganz nach oben
 for neustart in range(1, 61):
     p, reihenfolge = steige(lang, n, zufall)
     if p > bestes_gesamt[0]:
@@ -336,14 +374,17 @@ WOERTER = ["STOP", "KOMMEN", "GEHEN", "SOLDATEN", "SCHIFFE", "NACHSCHUB", "BAHNH
            "BESTAETIGEN", "BEFEHL", "DRINGEND", "GEHEIM", "ABTEILUNG", "NACHRICHT"]
 
 zufall = random.Random(1917)
+# sample zieht ohne Zurücklegen: jedes Wort bekommt eine andere Gruppe
 gruppen = zufall.sample(range(1000, 10000), len(WOERTER))   # eine Gruppe aus 4 Ziffern pro Wort
 CODE = dict(zip(WOERTER, gruppen))                          # Wort -> Gruppe (zum Verschlüsseln)
 BUCH_UMGEKEHRT = {g: w for w, g in CODE.items()}            # Gruppe -> Wort (zum Entschlüsseln)
 
 def kodiere(satz):
+    """Satz aus Wörtern des Buchs -> Zifferngruppen, durch Leerzeichen getrennt."""
     return " ".join(str(CODE[wort]) for wort in satz.split())
 
 def dekodiere(text):
+    """Zifferngruppen -> Satz."""
     return " ".join(BUCH_UMGEKEHRT[int(g)] for g in text.split())
 
 signal = kodiere("SCHIFFE KOMMEN HAFEN MORGEN STOP")
@@ -364,16 +405,19 @@ BUCHSTABEN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 zufall = random.Random(7)
 einzeln = zufall.sample(range(100, 1000), 26)                  # 3 Ziffern, alle verschieden
 paare = zufall.sample(range(10000, 100000), 26 * 26)           # 5 Ziffern, alle verschieden
+# Wörterbuch Stück -> Gruppe; erst die Einzelbuchstaben, dann (update) alle 676 Paare AA, AB, ... ZZ
 STUECKE = {a: einzeln[i] for i, a in enumerate(BUCHSTABEN)}    # einzelner Buchstabe
 STUECKE.update({a + b: paare[i * 26 + j] for i, a in enumerate(BUCHSTABEN) for j, b in enumerate(BUCHSTABEN)})  # Buchstabenpaar
-UMGEKEHRT = {g: s for s, g in STUECKE.items()}
+UMGEKEHRT = {g: s for s, g in STUECKE.items()}    # Gruppe -> Stück, zum Rückwärtslesen
 
 def zerlege(name):
-    """Schneidet den Namen in Buchstabenpaare; ein übrig bleibender Buchstabe steht allein."""
+    """Name -> Liste von Buchstabenpaaren; ein übrig bleibender Buchstabe steht allein."""
     name = normalisiere(name)
+    # in Schritten von 2 Buchstaben; das letzte Stück ist kürzer, wenn die Länge ungerade ist
     return [name[i:i + 2] for i in range(0, len(name), 2)]
 
 def schreibe_in_stuecken(name):
+    """Name -> Liste von Zifferngruppen, eine pro Buchstabenpaar."""
     return [STUECKE[s] for s in zerlege(name)]
 
 stuecke = schreibe_in_stuecken("Kopenhagen")
@@ -397,19 +441,19 @@ zeiten = ["MORGEN", "HEUTENACHT"]
 nachrichten = []
 for _ in range(30):
     satz = [zufall.choice(subjekte), zufall.choice(handlungen), zufall.choice(orte), zufall.choice(zeiten), "STOP"]
-    nachrichten.append(kodiere(" ".join(satz)).split())     # Liste von Gruppen
+    nachrichten.append(kodiere(" ".join(satz)).split())     # split zerlegt den Text wieder in eine Liste von Gruppen
 
 for m in nachrichten[:5]:
-    print(" ".join(map(str, m)))
+    print(" ".join(map(str, m)))    # map(str, ...) macht aus den Zahlen Texte, damit join sie verbinden kann
 print("...")
 '''),
     code('''
-alle = Counter(g for m in nachrichten for g in m)
+alle = Counter(g for m in nachrichten for g in m)    # zählt jede Gruppe über alle Nachrichten hinweg
 print("Häufigste Gruppen:")
 for gruppe, mal in alle.most_common(5):
     print(f"  {gruppe}: {mal} Mal")
 
-am_ende = Counter(m[-1] for m in nachrichten)
+am_ende = Counter(m[-1] for m in nachrichten)    # m[-1] ist die letzte Gruppe jeder Nachricht
 print("\\nLetzte Gruppe jeder Nachricht:", dict(am_ende))
 print("Erste Gruppe:", Counter(m[0] for m in nachrichten).most_common(4))
 '''),
@@ -419,7 +463,7 @@ Genauso sind die vier Gruppen am Anfang der Nachrichten die Subjekte, und die da
 Prüfen wir, ob unsere Vermutung stimmt (wir haben das Buch ja).
 """),
     code('''
-vermutung = am_ende.most_common(1)[0][0]
+vermutung = am_ende.most_common(1)[0][0]    # most_common(1) liefert [(Gruppe, Anzahl)]; [0][0] ist die Gruppe selbst
 print("Vermutung: Die Gruppe", vermutung, "bedeutet", BUCH_UMGEKEHRT[int(vermutung)])
 '''),
     md("""

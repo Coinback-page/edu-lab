@@ -89,30 +89,60 @@ ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 def normaliser(texte):
     """Seulement des lettres A-Z majuscules : ni accents, ni espaces, ni ponctuation."""
     texte = texte.replace("œ", "oe").replace("Œ", "OE").replace("æ", "ae")
+    # NFD sépare la lettre de son accent (« é » devient « e » + accent)...
     decompose = unicodedata.normalize("NFD", texte)
+    # ...ainsi, en ne gardant que les lettres de A à Z, l'accent disparaît avec les espaces et la ponctuation
     return "".join(c for c in decompose.upper() if "A" <= c <= "Z")
 
+ORD_A = ord("A")  # dans Unicode, ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def lettre_vers_nombre(lettre):
+    """A = 0, B = 1, ... Z = 25."""
+    return ord(lettre) - ORD_A
+
+def nombre_vers_lettre(nombre):
+    """0 = A, 1 = B, ... 25 = Z ; % 26 : après le Z, on repart de A."""
+    return chr(nombre % 26 + ORD_A)
+
 def additionner(a, b):
-    """Lettre à lettre, A = 0 ... Z = 25, en repartant de A après le Z."""
-    return "".join(chr((ord(x) + ord(y) - 130) % 26 + 65) for x, y in zip(a, b))
+    """Additionne deux textes lettre à lettre (A = 0 ... Z = 25), en repartant de A après le Z."""
+    # zip(a, b) met côte à côte les lettres de même position : (a[0], b[0]), (a[1], b[1]), ...
+    return "".join(nombre_vers_lettre(lettre_vers_nombre(x) + lettre_vers_nombre(y)) for x, y in zip(a, b))
 
 def soustraire(a, b):
-    """Lettre à lettre : a moins b, en ajoutant 26 si le résultat est négatif."""
-    return "".join(chr((ord(x) - ord(y)) % 26 + 65) for x, y in zip(a, b))
+    """Soustrait deux textes lettre à lettre : a moins b ; le % 26 de Python ramène un résultat négatif entre 0 et 25."""
+    # même schéma que l'addition, avec un moins : déchiffrer est l'opération inverse de chiffrer
+    return "".join(nombre_vers_lettre(lettre_vers_nombre(x) - lettre_vers_nombre(y)) for x, y in zip(a, b))
 
 def repeter(cle, n):
-    """Répète une clé courte jusqu'à n lettres (c'est le Vigenère des parties 3 et 4)."""
+    """Clé courte -> clé de n lettres, en la répétant (PONT devient PONTPONTPONT...)."""
+    # on copie la clé assez de fois pour couvrir n lettres, puis [:n] coupe l'excédent
     return (cle * (n // len(cle) + 1))[:n]
-
+'''),
+    md("""
+Vérifions la logique sur les cas extrêmes. Python sait seulement additionner des **nombres** : `lettre_vers_nombre` transforme chaque lettre en nombre (A = 0 … Z = 25) en soustrayant le code Unicode de A (`ORD_A`, 65). Après l'opération, `% 26` ramène le résultat entre 0 et 25, ce qui revient à repartir de A après le Z. Avec la soustraction, le `%` de Python donne toujours un résultat positif : −25 devient 1.
+"""),
+    code('''
+for x, y in [("A", "A"), ("Z", "Z")]:
+    somme = lettre_vers_nombre(x) + lettre_vers_nombre(y)
+    print(f"{x} + {y} -> {lettre_vers_nombre(x)} + {lettre_vers_nombre(y)} = {somme} ; {somme} % 26 = {somme % 26} -> {nombre_vers_lettre(somme)}")
+for x, y in [("A", "A"), ("Z", "Z"), ("A", "Z")]:
+    diff = lettre_vers_nombre(x) - lettre_vers_nombre(y)
+    print(f"{x} - {y} -> {lettre_vers_nombre(x)} - {lettre_vers_nombre(y)} = {diff} ; {diff} % 26 = {diff % 26} -> {nombre_vers_lettre(diff)}")
+'''),
+    code(f'''
 # Comptage des couples de lettres dans Madame Bovary (G. Flaubert, 1857), texte de Wikisource en français.
 BIGRAMMES = {BIGRAM_LITERAL}
 TOTAL = {BIGRAM_TOTAL}
 
 def score(texte):
-    """Moyenne, sur les couples de lettres, de log(probabilité en français / probabilité au hasard)."""
+    """Ressemblance au français : plus le nombre est élevé, plus le texte y ressemble."""
     total = 0.0
-    for i in range(len(texte) - 1):
+    for i in range(len(texte) - 1):    # fenêtre de deux lettres qui avance d'une lettre à la fois
+        # probabilité = (fois vues + 1) / (total + 676) ; le +1 évite une probabilité nulle pour les couples jamais vus
         proba = (BIGRAMMES.get(texte[i:i + 2], 0) + 1) / (TOTAL + 676)
+        # le logarithme transforme le produit de beaucoup de probabilités en somme, sans arrondi à zéro ;
+        # 676 * proba compare au hasard, et max(-2.0, ...) borne l'effet d'un couple très rare
         total += max(-2.0, math.log(676 * proba))
     return total / (len(texte) - 1)
 
@@ -152,13 +182,17 @@ chiffre_livre = additionner(message, LIVRE[:n])
 chiffre_pont = additionner(message, repeter("PONT", n))
 
 def sequences_repetees(texte, longueur=4):
-    """Séquences de `longueur` lettres qui apparaissent plus d'une fois, avec leurs positions."""
+    """Séquences de `longueur` lettres qui apparaissent plus d'une fois -> leurs positions."""
     positions = {}
-    for i in range(len(texte) - longueur + 1):
+    for i in range(len(texte) - longueur + 1):    # fenêtre qui avance d'une lettre à la fois
+        # setdefault crée une liste vide la première fois qu'on voit la séquence, puis on y ajoute la position
         positions.setdefault(texte[i:i + longueur], []).append(i)
+    # on ne garde que les séquences vues au moins deux fois
     return {s: p for s, p in positions.items() if len(p) > 1}
 
 def distances(repetees):
+    """Écarts entre positions consécutives d'une même séquence, pour toutes les séquences."""
+    # zip(pos, pos[1:]) forme les paires de positions voisines ; b - a est la distance
     return [b - a for pos in repetees.values() for a, b in zip(pos, pos[1:])]
 
 for nom, texte in [("clé tirée du livre", chiffre_livre), ("clé PONT", chiffre_pont)]:
@@ -177,6 +211,7 @@ Le calcul final de Kasiski est le plus grand diviseur commun des distances :
 from math import gcd
 from functools import reduce
 
+# reduce applique gcd (plus grand commun diviseur) à toute la liste ; avec la clé courte, un multiple de 4
 print("PGCD des distances :", reduce(gcd, d), "-> la clé a 4 lettres (ou un diviseur de 4)")
 print("Séquences répétées avec la clé du livre :", sequences_repetees(chiffre_livre))
 '''),
@@ -195,11 +230,13 @@ chiffre = additionner(secret, LIVRE[depart_secret:depart_secret + len(secret)])
 print(len(chiffre), "lettres :", chiffre)
 
 def glisser(chiffre, mot, combien=3):
-    """Soustrait `mot` à chaque position du texte chiffré ; renvoie les meilleurs (score, position, fragment de clé)."""
+    """Teste `mot` à chaque position -> les meilleurs (score, position, fragment de clé)."""
     essais = []
     for p in range(len(chiffre) - len(mot) + 1):
+        # si le mot était ici, chiffré - mot donnerait le fragment de clé utilisé à cet endroit
         fragment = soustraire(chiffre[p:p + len(mot)], mot)
         essais.append((score(fragment), p, fragment))
+    # les tuples se trient d'abord sur le score ; reverse=True met le plus haut en tête
     return sorted(essais, reverse=True)[:combien]
 
 mot = "RENDEZVOUS"
@@ -212,14 +249,14 @@ Une position se détache nettement des autres. Mais le **score** n'est qu'un ind
 """),
     code('''
 def retrouver(chiffre, mot):
-    """Teste un mot probable : meilleure position, puis recherche du fragment de clé dans le livre."""
+    """Teste un mot probable -> le message lu si le fragment de clé est dans le livre, sinon None."""
     s, p, fragment = glisser(chiffre, mot, 1)[0]
-    ou = LIVRE.find(fragment)
+    ou = LIVRE.find(fragment)    # find donne la position (depuis 0) de la première occurrence, -1 si absente
     print(f"{mot}: position {p}, fragment {fragment}, score {s:.2f}")
     if ou < 0:
         print("  le fragment n'est pas dans le livre : fausse piste")
         return None
-    depart = ou - p
+    depart = ou - p    # le mot est à la position p du chiffré : la clé commence p lettres avant le fragment
     cle = LIVRE[depart:depart + len(chiffre)]
     print(f"  le fragment est dans le livre, à la lettre {ou} : la clé commence à la lettre {depart}")
     return soustraire(chiffre, cle)
@@ -250,7 +287,9 @@ Il faut une clé **aléatoire**, aussi longue que le message, qu'on n'emploie qu
 import random
 
 def tirer_avec_graine():
+    """Huit nombres tirés avec `random` à partir de la graine 1."""
     generateur = random.Random(1)          # la « graine » est 1
+    # le tiret bas `_` dit que le numéro du tour ne sert pas : on répète seulement 8 fois
     return [generateur.randrange(26) for _ in range(8)]
 
 print("random avec la même graine, deux fois :")
@@ -259,6 +298,7 @@ print(tirer_avec_graine())
 
 def cle_aleatoire(n):
     """n lettres tirées au hasard, chacune indépendante des autres."""
+    # secrets (et non random) demande le hasard au système d'exploitation : il n'est pas prévisible
     return "".join(ALPHABET[secrets.randbelow(26)] for _ in range(n))
 
 print("\\nsecrets, deux tirages :", cle_aleatoire(8), cle_aleatoire(8))
@@ -282,18 +322,22 @@ Avec les octets, nous pouvons même garder accents et ponctuation.
 """),
     code('''
 texte = "Rendez-vous à la gare samedi à midi !"
-octets = texte.encode("utf-8")              # le « à » prend deux octets
-cle_octets = secrets.token_bytes(len(octets))
+octets = texte.encode("utf-8")              # encode : du texte aux octets ; le « à » en prend deux
+cle_octets = secrets.token_bytes(len(octets))    # octets aléatoires fournis par le système
 
 def xor(a, b):
+    """XOR octet par octet entre données et clé (même longueur) -> nouveaux octets."""
+    # x ^ y est le XOR : chaque bit du résultat vaut 1 seulement si les deux bits diffèrent
     return bytes(x ^ y for x, y in zip(a, b))
 
 chiffre_octets = xor(octets, cle_octets)
+# .hex(" ") écrit chaque octet en deux chiffres hexadécimaux (0-9, a-f), séparés par des espaces
 print("Message :", octets.hex(" "))
 print("Clé     :", cle_octets.hex(" "))
 print("Chiffré :", chiffre_octets.hex(" "))
 
 une_fois_de_plus = xor(chiffre_octets, cle_octets)
+# decode : des octets au texte
 print("\\nEn refaisant le XOR avec la clé :", une_fois_de_plus.decode("utf-8"))
 print("Même message ?", une_fois_de_plus == octets)
 '''),
@@ -353,8 +397,8 @@ Il y a une difficulté : avec un mot **court**, le juge se laisse tromper par ha
 """),
     code('''
 def glisser_deux(phrase, combien=3):
-    """Teste `phrase` dans le message 1 puis dans le message 2, à chaque position ; renvoie les meilleurs
-    (score, dans quel message est la phrase, position, morceau de l'autre message)."""
+    """Teste `phrase` à chaque position, dans le message 1 puis dans le 2.
+    Renvoie les meilleurs (score, message, position, morceau de l'autre message)."""
     essais = []
     for p in range(len(difference) - len(phrase) + 1):
         d = difference[p:p + len(phrase)]
@@ -376,6 +420,7 @@ Le premier résultat est du bruit (`GNDEUENA` ne se lit pas) : un mot de huit le
 """),
     code('''
 def verdict(phrase):
+    """Classe le meilleur résultat pour `phrase` : trouvé, ambigu ou bruit."""
     premier, deuxieme = glisser_deux(phrase, 2)[:2]
     s, dans, p, autre = premier
     if s < 1.0:
@@ -400,19 +445,22 @@ Les phrases qui ne sont dans aucun des deux messages (HOPITALMILITAIRE, LACOMPAG
 Plaçons tous les morceaux sur deux lignes : un point pour chaque lettre pas encore connue.
 """),
     code('''
+# deux listes de « . » longues comme le message : on y écrit les morceaux au fur et à mesure
 connu = {1: ["."] * len(m1), 2: ["."] * len(m1)}
 
 def poser(message, position, morceau):
+    """Écrit `morceau` dans le message 1 ou 2 à partir de `position`."""
     for i, lettre in enumerate(morceau):
         connu[message][position + i] = lettre
 
 def afficher():
+    """Affiche les deux messages tels qu'on les connaît."""
     print("M1 :", "".join(connu[1]))
     print("M2 :", "".join(connu[2]))
 
 for phrase, dans, p, autre in trouves:
     poser(dans, p, phrase)                       # la phrase devinée
-    poser(3 - dans, p, autre)                    # le morceau de l'autre message
+    poser(3 - dans, p, autre)                    # 3 - dans : l'autre message (3 - 1 = 2, 3 - 2 = 1) ; le morceau de l'autre message
 afficher()
 '''),
     md("""
@@ -422,7 +470,7 @@ La fonction `allonger` fait cette soustraction ; à nous de proposer les mots.
     code('''
 def allonger(dans, position, mot):
     """Écrit `mot` dans le message `dans` à `position` ; le morceau correspondant de l'autre message s'en déduit."""
-    d = difference[position:position + len(mot)]
+    d = difference[position:position + len(mot)]    # tranche de la différence sous le mot
     autre = soustraire(mot, d) if dans == 1 else additionner(mot, d)
     poser(dans, position, mot)
     poser(3 - dans, position, autre)
@@ -457,6 +505,7 @@ print("M1 juste ?", "".join(connu[1]) == m1, "| M2 juste ?", "".join(connu[2]) =
 Contrôle final : la clé que l'on obtient à partir du message 1 et celle qu'on obtient à partir du message 2 doivent être **la même**. C'est la preuve que la lecture est cohérente, et c'est aussi la clé de l'émetteur, que nous n'avons jamais devinée directement.
 """),
     code('''
+# avec un message connu, la clé se déduit : clé = chiffré - message
 cle_1 = soustraire(c1, "".join(connu[1]))
 cle_2 = soustraire(c2, "".join(connu[2]))
 print("Clé via M1 :", cle_1)

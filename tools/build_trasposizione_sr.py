@@ -83,34 +83,43 @@ import unicodedata
 
 def normalizuj(tekst):
     """Samo velika slova A-Z: bez kvačica, razmaka i interpunkcije (đ kao D)."""
+    # đ nema kvačicu koju bi NFD mogao da odvoji, pa ga menjamo ručno
     tekst = tekst.replace("đ", "d").replace("Đ", "D")
+    # NFD odvaja slovo od njegove kvačice ("č" postaje "c" + kvačica)...
     razlozeno = unicodedata.normalize("NFD", tekst)
+    # ...pa, zadržavajući samo slova od A do Z, kvačica nestaje zajedno sa razmacima i interpunkcijom
     return "".join(c for c in razlozeno.upper() if "A" <= c <= "Z")
 
 def redosled_kljuca(kljuc):
     """Brojevi kolona u redosledu u kom se čitaju.
     Jednaka slova: prvo ono koje je više levo."""
     kljuc = normalizuj(kljuc)
+    # sortiramo brojeve kolona 0, 1, 2... po kriterijumu (slovo ključa, pozicija):
+    # slovo odlučuje redosled, a pozicija rešava izjednačenje kod jednakih slova
     return sorted(range(len(kljuc)), key=lambda i: (kljuc[i], i))
 
 def sifruj(tekst, kljuc):
     """Ispisuje tekst u redovima ispod ključa i čita kolone redosledom ključa."""
     tekst = normalizuj(tekst)
-    n = len(normalizuj(kljuc))
+    n = len(normalizuj(kljuc))    # n = broj kolona
+    # tekst[kolona::n] uzima svako n-to slovo počev od `kolona`: to je upravo ta kolona tabele
     return "".join(tekst[kolona::n] for kolona in redosled_kljuca(kljuc))
 
 def desifruj_sa_redosledom(sifrat, redosled):
     """Vraća kolone na mesto, ako znamo redosled u kom su pročitane."""
     n = len(redosled)
+    # divmod daje količnik i ostatak odjednom: koliko je punih redova i koliko kolona ima po jedno slovo više
     pune_vrste, vise = divmod(len(sifrat), n)
     kolone, pocetak = {}, 0
     for kolona in redosled:
         duzina = pune_vrste + (1 if kolona < vise else 0)  # prve kolone su duže
         kolone[kolona] = sifrat[pocetak:pocetak + duzina]
         pocetak += duzina
+    # tabela se ponovo čita po redovima: red po red, kolonu po kolonu (preskačući prazna mesta poslednjeg reda)
     return "".join(kolone[c][r] for r in range(pune_vrste + 1) for c in range(n) if r < len(kolone[c]))
 
 def desifruj(sifrat, kljuc):
+    """Dešifruje ključem: iz ključa izvodi redosled kolona i vraća ih na mesto."""
     return desifruj_sa_redosledom(sifrat, redosled_kljuca(kljuc))
 
 sifrat = sifruj("Telegram odlazi sutra u zoru", "SAVA")
@@ -122,13 +131,15 @@ Rezultat `ERDIROEMAUUUTGOZTZLALSAR` je onaj iz primera u članku. Da vidimo šta
 """),
     code('''
 def prikazi_tabelu(tekst, kljuc):
+    """Ispisuje tabelu: ključ, redni broj čitanja svake kolone i tekst po redovima."""
     tekst, kljuc = normalizuj(tekst), normalizuj(kljuc)
     n = len(kljuc)
+    # enumerate daje (pozicija, kolona) redosledom čitanja: iz toga dobijamo "kolona X se čita X-ta po redu"
     brojevi = {kol: poz + 1 for poz, kol in enumerate(redosled_kljuca(kljuc))}
     print("  ".join(kljuc))
     print("  ".join(str(brojevi[i]) for i in range(n)))
     print("-" * (3 * n - 2))
-    for r in range(0, len(tekst), n):
+    for r in range(0, len(tekst), n):    # skačemo po n slova: svaki skok je jedan red
         print("  ".join(tekst[r:r + n]))
 
 prikazi_tabelu("Telegram odlazi sutra u zoru", "SAVA")
@@ -162,19 +173,38 @@ SRPSKI = {PCT_LITERAL}
 SRPSKI.update({{c: 0.01 for c in "QWXY"}})
 
 def ucestalosti(tekst):
+    """Procenat svakog slova A-Z u tekstu -> lista od 26 brojeva."""
     slova = normalizuj(tekst)
-    broj = Counter(slova)
+    broj = Counter(slova)    # Counter broji koliko se puta svako slovo javlja
     return [100 * broj[l] / len(slova) for l in ABECEDA]
 
 def hi_kvadrat(tekst):
+    """Rastojanje između učestalosti teksta i srpskog: što je manje, to više liči na srpski."""
+    # za svako slovo: (uočeno - očekivano)^2 / očekivano; zip uparuje uočenu učestalost i njeno slovo
     return sum((o - SRPSKI[l]) ** 2 / SRPSKI[l] for o, l in zip(ucestalosti(tekst), ABECEDA))
 
 def udeo_samoglasnika(tekst):
+    """Procenat samoglasnika u tekstu."""
     slova = normalizuj(tekst)
+    # c in "AEIOU" daje True ili False; sabiranjem (True je 1) prebrojavamo samoglasnike
     return 100 * sum(c in "AEIOU" for c in slova) / len(slova)
 
+ORD_A = ord("A")   # u Unicode-u ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def slovo_u_broj(slovo):
+    """A = 0, B = 1, ... Z = 25."""
+    return ord(slovo) - ORD_A
+
+def broj_u_slovo(broj):
+    """0 = A, 1 = B, ... 25 = Z; % 26: posle Z ponovo počinje A."""
+    return chr(broj % 26 + ORD_A)
+
 def cezar(tekst, kljuc):
-    return "".join(chr((ord(c) - 65 + kljuc) % 26 + 65) for c in normalizuj(tekst))
+    """Svako slovo pomera za kljuc mesta u abecedi: Z pomereno za 1 postaje A."""
+    # slovo -> broj, dodaje se pomak, broj -> slovo (a % 26 unutar broj_u_slovo vraća na A posle Z)
+    return "".join(broj_u_slovo(slovo_u_broj(c) + kljuc) for c in normalizuj(tekst))
+
+print("Z pomereno za 1:", cezar("Z", 1), "(Z = 25, 25 + 1 = 26, 26 % 26 = 0 = A)")
 
 original = ("Komandante, sinoć smo presreli dugu poruku neprijateljske radio stanice. "
             "U tekstu se govori o brodovima koji u zoru napuštaju luku i o četama koje marširaju prema granici. "
@@ -201,6 +231,7 @@ Pažnja, ipak: to je trag, a ne dokaz. Sa vrlo malo teksta učestalosti jako osc
 import matplotlib.pyplot as plt
 
 fig, ose = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
+# jedan grafikon iznad drugog za svaki tekst; zip uparuje svaki grafikon sa njegovim tekstom i bojom
 for osa, (ime, tekst), boja in zip(ose, uzorci.items(), ["#c9a227", "#444", "#888"]):
     osa.bar(list(ABECEDA), ucestalosti(tekst), color=boja)
     osa.set_title(ime + " (%)")
@@ -223,6 +254,7 @@ UKUPNO = {BIGRAM_TOTAL}
 
 def ocena(tekst):
     """Zbir log-verovatnoća bigrama (sa +1 na svih 676 mogućih parova)."""
+    # +1 na svaki par: nikad viđen par ne daje log(0); logaritme sabiramo umesto da množimo sitne verovatnoće
     return sum(math.log((BIGRAMI.get(tekst[i:i + 2], 0) + 1) / (UKUPNO + 676))
                for i in range(len(tekst) - 1))
 
@@ -239,10 +271,11 @@ presretnuto = sifruj("Radio stanica ponavlja poruku svake noći pre zore", "KOMP
 print(presretnuto, len(presretnuto), "slova")
 
 kandidati = []
+# permutations(range(6)) pravi svih 720 načina da se urede kolone 0..5
 for redosled in permutations(range(6)):
     tekst = desifruj_sa_redosledom(presretnuto, list(redosled))
     kandidati.append((ocena(tekst), redosled, tekst))
-kandidati.sort(reverse=True)
+kandidati.sort(reverse=True)    # od najviše ocene: prvi je redosled koji najviše «zvuči» srpski
 
 print(len(kandidati), "isprobanih redosleda")
 for o, redosled, tekst in kandidati[:5]:
@@ -261,7 +294,7 @@ for n in (5, 6, 8, 10, 12, 15, 20):
 
 # Koliko bi trebalo ovom računaru? Izmerimo brzinu na onih 720 redosleda.
 import time
-pocetak = time.perf_counter()
+pocetak = time.perf_counter()    # sat visoke preciznosti za merenje trajanja
 for redosled in permutations(range(6)):
     ocena(desifruj_sa_redosledom(presretnuto, list(redosled)))
 u_sekundi = 720 / (time.perf_counter() - pocetak)
@@ -286,14 +319,15 @@ n = 8
 def penji_se(sifrat, n, rnd):
     """Jedno penjanje: zameni dve kolone, zadrži zamenu ako ocena raste."""
     redosled = list(range(n))
-    rnd.shuffle(redosled)
+    rnd.shuffle(redosled)    # počinjemo od nasumičnog redosleda: svaki restart kreće iz druge tačke
     najbolja = ocena(desifruj_sa_redosledom(sifrat, redosled))
     poboljsano = True
+    # ponavljamo krugove zamena dok bar jedna zamena popravlja ocenu (stigli smo na vrh)
     while poboljsano:
         poboljsano = False
         for i in range(n):
             for j in range(i + 1, n):
-                redosled[i], redosled[j] = redosled[j], redosled[i]
+                redosled[i], redosled[j] = redosled[j], redosled[i]    # zameni kolone i i j
                 o = ocena(desifruj_sa_redosledom(sifrat, redosled))
                 if o > najbolja:
                     najbolja, poboljsano = o, True
@@ -302,6 +336,8 @@ def penji_se(sifrat, n, rnd):
     return najbolja, redosled
 
 rnd = random.Random(42)  # fiksno seme: isti rezultat pri svakom pokretanju
+# Penjanje može da stane na niskom «brdu» (lokalni maksimum): zato ga ponavljamo 60 puta
+# iz nasumičnih početnih tačaka (nasumični restartovi) i čuvamo najbolji rezultat
 najbolje_ikad = (float("-inf"), None)
 for restart in range(1, 61):
     o, redosled = penji_se(dugo, n, rnd)
@@ -335,14 +371,17 @@ RECI = ["STOP", "STIZU", "ODLAZE", "VOJNICI", "BRODOVI", "ZALIHE", "PRUGA", "MOS
         "POTVRDITE", "NAREDBA", "HITNO", "TAJNA", "ODRED", "PORUKA"]
 
 rnd = random.Random(1917)
+# sample izvlači međusobno različite brojeve (bez ponavljanja), pa dve reči nikad nemaju istu grupu
 grupe = rnd.sample(range(1000, 10000), len(RECI))        # jedna grupa od 4 cifre za svaku reč
 KOD = dict(zip(RECI, grupe))                             # reč -> grupa (za šifrovanje)
-OBRNUTA_KNJIGA = {g: r for r, g in KOD.items()}          # grupa -> reč (za dešifrovanje)
+OBRNUTA_KNJIGA = {g: r for r, g in KOD.items()}          # obrnut rečnik: grupa -> reč (za dešifrovanje)
 
 def kodiraj(recenica):
+    """Rečenica -> grupe od 4 cifre, po jedna za reč."""
     return " ".join(str(KOD[rec]) for rec in recenica.split())
 
 def dekodiraj(tekst):
+    """Grupe cifara -> rečenica, preko obrnute knjige."""
     return " ".join(OBRNUTA_KNJIGA[int(g)] for g in tekst.split())
 
 signal = kodiraj("BRODOVI STIZU LUKA SUTRA STOP")
@@ -365,14 +404,16 @@ for a in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
     SLOGOVI[a] = rnd.randrange(100, 1000)                   # slovo samo
     for b in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         SLOGOVI[a + b] = rnd.randrange(10000, 100000)       # par slova
-OBRNUTO = {g: s for s, g in SLOGOVI.items()}
+OBRNUTO = {g: s for s, g in SLOGOVI.items()}    # obrnut rečnik: broj -> deo imena
 
 def iseci(ime):
     """Seče ime na parove slova; eventualno preostalo slovo ostaje samo."""
     ime = normalizuj(ime)
+    # range(0, len, 2) skače po dva: ime[i:i+2] je par koji počinje na i
     return [ime[i:i + 2] for i in range(0, len(ime), 2)]
 
 def napisi_u_delovima(ime):
+    """Ime -> lista brojeva iz knjige, po jedan za svaki deo od 1-2 slova."""
     return [SLOGOVI[p] for p in iseci(ime)]
 
 delovi = napisi_u_delovima("Beograd")
@@ -403,12 +444,13 @@ for p in poruke[:5]:
 print("...")
 '''),
     code('''
+# jedan Counter preko svih grupa svih poruka (dva ugnežđena "for": prvo poruke, pa grupe)
 sve = Counter(g for p in poruke for g in p)
 print("Najčešće grupe:")
 for grupa, puta in sve.most_common(5):
     print(f"  {grupa}: {puta} puta")
 
-na_kraju = Counter(p[-1] for p in poruke)
+na_kraju = Counter(p[-1] for p in poruke)    # p[-1] je poslednji element liste
 print("\\nPoslednja grupa svake poruke:", dict(na_kraju))
 print("Prva grupa:", Counter(p[0] for p in poruke).most_common(4))
 '''),
@@ -418,7 +460,7 @@ Isto tako, četiri grupe koje otvaraju poruke su subjekti, a one koje ih slede s
 Proverimo da li je naša pretpostavka tačna (mi, u ovom slučaju, knjigu imamo).
 """),
     code('''
-pretpostavka = na_kraju.most_common(1)[0][0]
+pretpostavka = na_kraju.most_common(1)[0][0]    # most_common(1) daje listu sa jednim parom (grupa, broj); uzimamo grupu
 print("Pretpostavka: grupa", pretpostavka, "je", OBRNUTA_KNJIGA[int(pretpostavka)])
 '''),
     md("""

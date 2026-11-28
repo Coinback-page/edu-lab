@@ -88,33 +88,41 @@ import unicodedata
 def normaliser(texte):
     """Seulement des lettres A-Z majuscules : ni accents, ni espaces, ni ponctuation."""
     texte = texte.replace("œ", "oe").replace("Œ", "OE").replace("æ", "ae")
+    # NFD sépare la lettre de son accent (« é » devient « e » + accent)...
     decompose = unicodedata.normalize("NFD", texte)
+    # ...ainsi, en ne gardant que les lettres de A à Z, l'accent disparaît avec les espaces et la ponctuation
     return "".join(c for c in decompose.upper() if "A" <= c <= "Z")
 
 def ordre_cle(cle):
     """Numéros des colonnes dans l'ordre où il faut les lire.
     Lettres égales : celle de gauche d'abord."""
     cle = normaliser(cle)
+    # on trie les numéros de colonnes 0, 1, 2... avec le critère (lettre de la clé, position) :
+    # la lettre décide de l'ordre, la position départage les lettres égales
     return sorted(range(len(cle)), key=lambda i: (cle[i], i))
 
 def chiffrer(texte, cle):
     """Écrit le texte en lignes sous la clé et lit les colonnes dans l'ordre de la clé."""
     texte = normaliser(texte)
-    n = len(normaliser(cle))
+    n = len(normaliser(cle))    # n = nombre de colonnes
+    # texte[colonne::n] prend une lettre sur n à partir de `colonne` : c'est exactement cette colonne de la grille
     return "".join(texte[colonne::n] for colonne in ordre_cle(cle))
 
 def dechiffrer_avec_ordre(chiffre, ordre):
     """Remet les colonnes en place, sachant dans quel ordre elles ont été lues."""
     n = len(ordre)
+    # divmod donne quotient et reste d'un coup : combien de lignes pleines, et combien de colonnes ont une lettre de plus
     lignes_pleines, en_plus = divmod(len(chiffre), n)
     colonnes, debut = {}, 0
     for colonne in ordre:
         longueur = lignes_pleines + (1 if colonne < en_plus else 0)  # les premières colonnes sont plus longues
         colonnes[colonne] = chiffre[debut:debut + longueur]
         debut += longueur
+    # on relit la grille ligne par ligne, colonne par colonne (en sautant les cases vides de la dernière ligne)
     return "".join(colonnes[c][r] for r in range(lignes_pleines + 1) for c in range(n) if r < len(colonnes[c]))
 
 def dechiffrer(chiffre, cle):
+    """Déchiffre avec la clé : en tire l'ordre des colonnes et les remet en place."""
     return dechiffrer_avec_ordre(chiffre, ordre_cle(cle))
 
 chiffre = chiffrer("Le télégramme part de Berlin", "SAGA")
@@ -126,13 +134,15 @@ Le résultat `EEMAELERETENTGMRBILLAPDR` est celui de l'exemple de l'article. Pou
 """),
     code('''
 def afficher_grille(texte, cle):
+    """Affiche la grille : la clé, le numéro d'ordre de chaque colonne et le texte écrit en lignes."""
     texte, cle = normaliser(texte), normaliser(cle)
     n = len(cle)
+    # enumerate donne (position, colonne) dans l'ordre de lecture : on en tire « la colonne X se lit en N-ième »
     numeros = {col: pos + 1 for pos, col in enumerate(ordre_cle(cle))}
     print("  ".join(cle))
     print("  ".join(str(numeros[i]) for i in range(n)))
     print("-" * (3 * n - 2))
-    for r in range(0, len(texte), n):
+    for r in range(0, len(texte), n):    # on avance de n lettres en n lettres : chaque pas est une ligne
         print("  ".join(texte[r:r + n]))
 
 afficher_grille("Le télégramme part de Berlin", "SAGA")
@@ -165,19 +175,39 @@ ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 {FREQ_LITERAL}
 
 def frequences(texte):
+    """Pourcentage de chaque lettre A-Z dans le texte -> liste de 26 nombres."""
     lettres = normaliser(texte)
-    comptage = Counter(lettres)
+    comptage = Counter(lettres)    # Counter compte combien de fois apparaît chaque lettre
     return [100 * comptage[l] / len(lettres) for l in ALPHABET]
 
 def khi_deux(texte):
+    """Écart entre les fréquences du texte et celles du français : plus il est bas, plus le texte y ressemble."""
+    # pour chaque lettre : (observé - attendu)^2 / attendu ; zip met côte à côte la fréquence observée et sa lettre
     return sum((o - FRANCAIS[l]) ** 2 / FRANCAIS[l] for o, l in zip(frequences(texte), ALPHABET))
 
 def part_voyelles(texte):
+    """Pourcentage de voyelles dans le texte."""
     lettres = normaliser(texte)
+    # c in "AEIOUY" vaut True ou False ; en additionnant les True (qui valent 1), on compte les voyelles
     return 100 * sum(c in "AEIOUY" for c in lettres) / len(lettres)
 
+ORD_A = ord("A")  # dans Unicode, ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def lettre_vers_nombre(lettre):
+    """A = 0, B = 1, ... Z = 25."""
+    return ord(lettre) - ORD_A
+
+def nombre_vers_lettre(nombre):
+    """0 = A, 1 = B, ... 25 = Z ; % 26 : après le Z, on repart de A."""
+    return chr(nombre % 26 + ORD_A)
+
 def cesar(texte, cle):
-    return "".join(chr((ord(c) - 65 + cle) % 26 + 65) for c in normaliser(texte))
+    """Décale chaque lettre de `cle` places : Z décalé de 1 devient A."""
+    # lettre -> nombre, on ajoute le décalage, nombre -> lettre (le % 26 est dans nombre_vers_lettre)
+    return "".join(nombre_vers_lettre(lettre_vers_nombre(c) + cle) for c in normaliser(texte))
+
+# Z décalé de 1 : 25 + 1 = 26, et 26 % 26 = 0 -> A
+print("Z décalé de 1 ->", cesar("Z", 1), "; A décalé de 3 ->", cesar("A", 3))
 
 original = ("Commandant, nous avons capté cette nuit un long message de la station radio ennemie. "
             "Le texte parle de navires qui quittent le port à l'aube et de troupes en marche vers la frontière. "
@@ -194,6 +224,8 @@ for nom, texte in echantillons.items():
     print(f"{{nom:32}} {{khi_deux(texte):9.1f}} {{part_voyelles(texte):11.1f}}")
 '''),
     md("""
+Les deux premières lignes affichées vérifient le décalage de César : on transforme la lettre en nombre (A = 0 … Z = 25, en soustrayant le code Unicode de A, `ORD_A`, 65), on ajoute la clé, puis `% 26` fait repartir de A après le Z (Z = 25, 25 + 1 = 26, 26 % 26 = 0 : A).
+
 Le texte transposé a **exactement** les fréquences de l'original (mêmes lettres, même nombre), pas le texte de César : son khi-deux est beaucoup plus haut.
 La **part de voyelles** le confirme : en français elle se situe entre 40 et 45 %, et la transposition n'y touche pas, tandis que César la déplace (les voyelles deviennent d'autres lettres).
 C'est un test classique des cryptanalystes : regarder combien de lettres sont des voyelles pour comprendre à quel type de chiffre on a affaire.
@@ -204,6 +236,7 @@ Attention pourtant : c'est un indice, pas une preuve. Avec très peu de texte, l
 import matplotlib.pyplot as plt
 
 fig, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
+# un graphique au-dessus de l'autre pour chaque texte ; zip associe chaque graphique à son texte et à sa couleur
 for axe, (nom, texte), couleur in zip(axes, echantillons.items(), ["#c9a227", "#444", "#888"]):
     axe.bar(list(ALPHABET), frequences(texte), color=couleur)
     axe.set_title(nom + " (%)")
@@ -225,7 +258,10 @@ BIGRAMMES = {BIGRAM_LITERAL}
 TOTAL = {BIGRAM_TOTAL}
 
 def score(texte):
-    """Somme des log-probabilités des bigrammes (avec +1 sur les 676 couples possibles)."""
+    """Ressemblance au français : plus le nombre est élevé (moins négatif), plus le texte y ressemble."""
+    # pour chaque couple de lettres voisines : probabilité = (fois vues + 1) / (total + 676).
+    # Le +1 évite une probabilité nulle pour les couples jamais vus. Le logarithme transforme
+    # le produit de beaucoup de probabilités en somme, que l'ordinateur gère sans arrondir à zéro
     return sum(math.log((BIGRAMMES.get(texte[i:i + 2], 0) + 1) / (TOTAL + 676))
                for i in range(len(texte) - 1))
 
@@ -242,10 +278,11 @@ intercepte = chiffrer("La station radio répète le message chaque nuit avant l'
 print(intercepte, len(intercepte), "lettres")
 
 candidats = []
+# permutations(range(6)) génère les 720 façons d'ordonner les colonnes 0..5
 for ordre in permutations(range(6)):
     texte = dechiffrer_avec_ordre(intercepte, list(ordre))
     candidats.append((score(texte), ordre, texte))
-candidats.sort(reverse=True)
+candidats.sort(reverse=True)    # du score le plus haut : le premier est l'ordre le plus « français »
 
 print(len(candidats), "ordres essayés")
 for s, ordre, texte in candidats[:5]:
@@ -289,14 +326,15 @@ n = 9
 def monter(chiffre, n, alea):
     """Une escalade : échange deux colonnes, garde l'échange si le score s'améliore."""
     ordre = list(range(n))
-    alea.shuffle(ordre)
+    alea.shuffle(ordre)    # on part d'un ordre au hasard : chaque « redémarrage » part d'un point différent
     meilleur = score(dechiffrer_avec_ordre(chiffre, ordre))
     ameliore = True
+    # on répète les tours d'échanges tant qu'au moins un échange améliore le score (on est arrivé au sommet)
     while ameliore:
         ameliore = False
         for i in range(n):
             for j in range(i + 1, n):
-                ordre[i], ordre[j] = ordre[j], ordre[i]
+                ordre[i], ordre[j] = ordre[j], ordre[i]    # échange les colonnes i et j
                 s = score(dechiffrer_avec_ordre(chiffre, ordre))
                 if s > meilleur:
                     meilleur, ameliore = s, True
@@ -305,6 +343,8 @@ def monter(chiffre, n, alea):
     return meilleur, ordre
 
 alea = random.Random(42)  # graine fixe : même résultat à chaque exécution
+# L'escalade peut s'arrêter sur une « colline » basse (un maximum local) : on la refait donc 60 fois
+# depuis des points de départ au hasard (redémarrages) et on garde le meilleur résultat
 meilleur_absolu = (float("-inf"), None)
 for redemarrage in range(1, 61):
     s, ordre = monter(long_message, n, alea)
@@ -338,14 +378,17 @@ MOTS = ["STOP", "ARRIVENT", "PARTENT", "SOLDATS", "NAVIRES", "VIVRES", "CHEMINDE
         "CONFIRMEZ", "ORDRE", "URGENT", "SECRET", "ESCADRON", "MESSAGE"]
 
 alea = random.Random(1917)
+# sample tire des nombres tous différents (sans répétition) : deux mots n'auront jamais le même groupe
 groupes = alea.sample(range(1000, 10000), len(MOTS))   # un groupe de 4 chiffres par mot
 CODE = dict(zip(MOTS, groupes))                         # mot -> groupe (pour chiffrer)
 LIVRE_INVERSE = {g: m for m, g in CODE.items()}         # groupe -> mot (pour déchiffrer)
 
 def coder(phrase):
+    """Phrase -> groupes de 4 chiffres, un par mot."""
     return " ".join(str(CODE[mot]) for mot in phrase.split())
 
 def decoder(texte):
+    """Groupes de chiffres -> phrase, avec le livre inverse."""
     return " ".join(LIVRE_INVERSE[int(g)] for g in texte.split())
 
 signal = coder("NAVIRES ARRIVENT PORT DEMAIN STOP")
@@ -368,14 +411,16 @@ for a in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
     SYLLABES[a] = alea.randrange(100, 1000)                  # lettre seule
     for b in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         SYLLABES[a + b] = alea.randrange(10000, 100000)      # couple de lettres
-INVERSE = {g: s for s, g in SYLLABES.items()}
+INVERSE = {g: s for s, g in SYLLABES.items()}    # dictionnaire retourné : nombre -> morceau de nom
 
 def decouper(nom):
     """Coupe le nom en couples de lettres ; l'éventuelle lettre restante reste seule."""
     nom = normaliser(nom)
+    # range(0, len, 2) avance de deux en deux : nom[i:i + 2] est le couple qui commence en i
     return [nom[i:i + 2] for i in range(0, len(nom), 2)]
 
 def ecrire_par_morceaux(nom):
+    """Nom -> liste des nombres du livre, un par morceau de 1-2 lettres."""
     return [SYLLABES[p] for p in decouper(nom)]
 
 morceaux = ecrire_par_morceaux("Gallipoli")
@@ -406,12 +451,13 @@ for m in messages[:5]:
 print("...")
 '''),
     code('''
+# un seul Counter sur tous les groupes de tous les messages (deux « for » imbriqués : d'abord les messages, puis les groupes)
 tous = Counter(g for m in messages for g in m)
 print("Groupes les plus fréquents :")
 for groupe, fois in tous.most_common(5):
     print(f"  {groupe} : {fois} fois")
 
-a_la_fin = Counter(m[-1] for m in messages)
+a_la_fin = Counter(m[-1] for m in messages)    # m[-1] est le dernier élément de la liste
 print("\\nDernier groupe de chaque message :", dict(a_la_fin))
 print("Premier groupe :", Counter(m[0] for m in messages).most_common(4))
 '''),

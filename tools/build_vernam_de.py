@@ -77,32 +77,58 @@ Verschlüsseln heißt: Buchstabe der Nachricht **plus** Buchstabe des Schlüssel
 """),
     code('''
 def normalisiere(text):
-    """Nur Buchstaben A-Z in Grossschreibung: Umlaute als AE/OE/UE, ß als SS, sonst nichts."""
+    """Text -> nur Buchstaben A-Z in Großschreibung: Umlaute als AE/OE/UE, ß als SS, sonst nichts."""
+    # Umlaute und ß werden ausgeschrieben, damit sie nicht einfach verschwinden
     text = text.upper().replace("Ä", "AE").replace("Ö", "OE").replace("Ü", "UE").replace("ß", "SS")
-    text = text.replace("ẞ", "SS")
+    text = text.replace("ẞ", "SS")    # das große ẞ (selten) ebenso
+    # nur Zeichen zwischen A und Z behalten: Leerzeichen und Satzzeichen fallen weg
     return "".join(c for c in text if "A" <= c <= "Z")
 
+ORD_A = ord("A")  # In Unicode ist ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def buchstabe_zu_zahl(buchstabe):
+    """A -> 0, B -> 1, ... Z -> 25."""
+    return ord(buchstabe) - ORD_A
+
+def zahl_zu_buchstabe(zahl):
+    """0 -> A, 1 -> B, ... 25 -> Z. Das % 26 sorgt dafür, dass es nach dem Z wieder bei A weitergeht."""
+    return chr(zahl % 26 + ORD_A)
+
 def addiere(a, b):
-    """Buchstabe fuer Buchstabe a + b (A = 0 ... Z = 25), nach dem Z wieder bei A."""
-    return "".join(chr((ord(x) + ord(y) - 130) % 26 + 65) for x, y in zip(a, b))
+    """Buchstabe für Buchstabe a + b (A = 0 ... Z = 25), nach dem Z wieder bei A."""
+    # zip(a, b) stellt die Buchstaben an gleicher Position nebeneinander: (a[0], b[0]), (a[1], b[1]), ...
+    return "".join(zahl_zu_buchstabe(buchstabe_zu_zahl(x) + buchstabe_zu_zahl(y)) for x, y in zip(a, b))
 
 def subtrahiere(a, b):
-    """Buchstabe fuer Buchstabe a - b."""
-    return "".join(chr((ord(x) - ord(y)) % 26 + 65) for x, y in zip(a, b))
+    """Buchstabe für Buchstabe a - b; ist das Ergebnis negativ, holt das % 26 es zurück in 0-25."""
+    # gleiches Schema wie beim Addieren, nur mit Minus: Entschlüsseln ist die Umkehrung des Verschlüsselns
+    return "".join(zahl_zu_buchstabe(buchstabe_zu_zahl(x) - buchstabe_zu_zahl(y)) for x, y in zip(a, b))
 
 def gruppen(text, n=5):
-    """Zur besseren Lesbarkeit in Fuenfergruppen: ABCDEFGH -> ABCDE FGH."""
+    """Text -> derselbe Text in Fünfergruppen zum besseren Lesen: ABCDEFGH -> ABCDE FGH."""
+    # range(0, len, n) springt in Schritten von n; text[i:i + n] schneidet jeweils ein Stück heraus
     return " ".join(text[i:i + n] for i in range(0, len(text), n))
+'''),
+    md("""
+Die Rechnung an den Extremen, damit du siehst, was passiert: Computer kennen Buchstaben nur als Nummern (in Unicode hat das A die Nummer 65), deshalb ziehen wir `ORD_A` ab und bekommen A = 0 bis Z = 25. Addieren wir **Z + Z**, kommt 50 heraus, das gibt es im Alphabet nicht; `50 % 26` ist der Rest der Division durch 26, also 24, und das ist **Y**. Beim Subtrahieren kann das Ergebnis negativ werden (A − Z = −25); Pythons `%` liefert trotzdem eine Zahl von 0 bis 25: `−25 % 26 = 1`, also **B**.
+"""),
+    code('''
+for x, y in [("A", "A"), ("Z", "Z")]:
+    summe = buchstabe_zu_zahl(x) + buchstabe_zu_zahl(y)
+    print(f"{x} + {y} -> {buchstabe_zu_zahl(x)} + {buchstabe_zu_zahl(y)} = {summe}, {summe} % 26 = {summe % 26} -> {zahl_zu_buchstabe(summe)}")
+for x, y in [("A", "A"), ("Z", "Z"), ("A", "Z")]:
+    differenz = buchstabe_zu_zahl(x) - buchstabe_zu_zahl(y)
+    print(f"{x} - {y} -> {buchstabe_zu_zahl(x)} - {buchstabe_zu_zahl(y)} = {differenz}, {differenz} % 26 = {differenz % 26} -> {zahl_zu_buchstabe(differenz)}")
 
 geheim_probe = addiere("WIR", "KEY")
-print("WIR + KEY =", geheim_probe, "  und zurück:", subtrahiere(geheim_probe, "KEY"))
+print("\\nWIR + KEY =", geheim_probe, "  und zurück:", subtrahiere(geheim_probe, "KEY"))
 '''),
     md("""
 Jetzt der Schlüssel. Zwei Briefpartner haben dasselbe Buch: **Heinrich von Kleist, *Michael Kohlhaas*** (1810, gemeinfrei, Text vom Projekt Gutenberg-DE). Der Artikel benutzt den Anfang der Novelle; wir nehmen eine **andere Stelle**, den Ritt an die Elbe. Die Buchstaben des Textes, einer nach dem anderen, bilden den Schlüssel. Man nennt das einen **laufenden Schlüssel** (*running key*).
 """),
     code(f'''
 BUCH = {BUCH!r}
-BUCHSTABEN = normalisiere(BUCH)
+BUCHSTABEN = normalisiere(BUCH)    # das Buch auf reine Buchstaben A-Z gebracht: so lang ist der Schlüsselvorrat
 print(len(BUCHSTABEN), "Buchstaben:", gruppen(BUCHSTABEN[:40]), "...")
 
 nachricht = ("Das Boot legt kurz nach Mitternacht am Nordufer an. Bleibt dort am Ufer, bis die Laterne zweimal aufblitzt, "
@@ -112,6 +138,7 @@ print(len(klar), "Buchstaben")
 
 # Schlüssel A: der Text des Buches ab dem ersten Buchstaben. Schlüssel B: ein kurzes Wort, immer wieder hintereinander.
 schluessel_buch = BUCHSTABEN[:len(klar)]
+# das kurze Wort wird oft genug hintereinandergesetzt, und mit [:len(klar)] schneiden wir das Überschüssige ab
 schluessel_kurz = ("KOHLE" * len(klar))[:len(klar)]
 
 geheim_buch = addiere(klar, schluessel_buch)
@@ -130,22 +157,26 @@ from math import gcd
 from functools import reduce
 
 def wiederholungen(text, laenge=3):
-    """Alle Buchstabenfolgen der gegebenen Laenge, die mindestens zweimal vorkommen, mit ihren Positionen."""
-    stellen = defaultdict(list)
-    for i in range(len(text) - laenge + 1):
+    """Text -> Wörterbuch {Folge: Positionen} aller Folgen der gegebenen Länge, die mindestens zweimal vorkommen."""
+    stellen = defaultdict(list)    # Wörterbuch, das für jede neue Folge selbst eine leere Liste anlegt
+    for i in range(len(text) - laenge + 1):    # ein Fenster, das Buchstabe für Buchstabe weiterrückt
         stellen[text[i:i + laenge]].append(i)
+    # nur Folgen behalten, die mindestens zweimal gesehen wurden
     return {folge: pos for folge, pos in stellen.items() if len(pos) > 1}
 
 def kasiski(text, name):
+    """Gibt die wiederholten Dreierfolgen, ihre Abstände und den größten gemeinsamen Teiler aus."""
     gefunden = wiederholungen(text)
     print(f"{name}: {len(gefunden)} wiederholte Dreierfolgen")
     abstaende = []
     for folge, pos in gefunden.items():
+        # zip(pos, pos[1:]) paart jede Position mit der nächsten: so entstehen die Abstände
         ab = [b - a for a, b in zip(pos, pos[1:])]
         abstaende += ab
         print(f"  {folge} an den Stellen {pos}, Abstand {ab}")
     if abstaende:
-        print(f"  Grösster gemeinsamer Teiler der Abstände: {reduce(gcd, abstaende)}  -> vermutete Schlüssellänge")
+        # reduce wendet gcd (größter gemeinsamer Teiler) auf die ganze Liste an; beim kurzen Schlüssel ergibt das ein Vielfaches von 5
+        print(f"  Größter gemeinsamer Teiler der Abstände: {reduce(gcd, abstaende)}  -> vermutete Schlüssellänge")
     else:
         print("  Keine Abstände zu analysieren: keine Schlüssellänge in Sicht.")
 
@@ -177,9 +208,12 @@ BIGRAMME = {BIGRAM_LITERAL}
 GESAMT = {BIGRAM_TOTAL}
 
 def punkte(text):
-    """Durchschnitt der Log-Wahrscheinlichkeiten der Bigramme (mit +1 auf allen 676 möglichen Paaren). Höher = deutscher."""
+    """Text -> Punktzahl: Durchschnitt der Log-Wahrscheinlichkeiten seiner Bigramme. Höher = deutscher."""
     if len(text) < 2:
-        return float("-inf")
+        return float("-inf")    # ohne ein Paar gibt es nichts zu bewerten
+    # Wahrscheinlichkeit eines Paares = (wie oft gesehen + 1) / (Gesamtzahl + 676). Das +1 verhindert Wahrscheinlichkeit null
+    # bei nie gesehenen Paaren. Der Logarithmus macht aus dem Produkt vieler Wahrscheinlichkeiten eine Summe, die der
+    # Computer ohne Rundung auf null verarbeitet; geteilt durch die Paarzahl, damit lange und kurze Stücke vergleichbar sind
     return sum(math.log((BIGRAMME.get(text[i:i + 2], 0) + 1) / (GESAMT + 676))
                for i in range(len(text) - 1)) / (len(text) - 1)
 
@@ -200,16 +234,19 @@ Wir lassen den Computer vier Wörter ausprobieren, die in einer Nachricht über 
 """),
     code('''
 def schiebe(geheimtext, wort):
-    """Zieht das Wort an jeder Stelle ab und gibt (Punkte, Stelle, Schluesselstueck) zurueck, beste zuerst."""
+    """Zieht das Wort an jeder Stelle ab: gibt (Punkte, Stelle, Schlüsselstück) zurück, die beste zuerst."""
     treffer = []
     for stelle in range(len(geheimtext) - len(wort) + 1):
+        # stünde das Wort hier, wäre Geheimtext minus Wort das Schlüsselstück an dieser Stelle
         stueck = subtrahiere(geheimtext[stelle:stelle + len(wort)], wort)
         treffer.append((punkte(stueck), stelle, stueck))
+    # Tupel werden nach dem ersten Element (den Punkten) sortiert; reverse=True legt die höchste Punktzahl nach oben
     return sorted(treffer, reverse=True)
 
 for wort in ["FREILASSUNG", "GESANDTEN", "SAMSTAG", "GRENZE"]:
     treffer = schiebe(geheim2, wort)
-    richtig = klar2.find(wort)
+    richtig = klar2.find(wort)    # find liefert die Stelle (ab 0), an der das Wort im echten Klartext beginnt
+    # an welcher Position der Rangliste steht die richtige Stelle? (index zählt ab 0, deshalb + 1)
     platz = [stelle for _, stelle, _ in treffer].index(richtig) + 1
     print(f"{wort} ({len(wort)} Buchstaben): die drei besten Stellen")
     for p, stelle, stueck in treffer[:3]:
@@ -224,6 +261,7 @@ Wir nehmen den Sieger, FREILASSUNG, und **verlängern**: Das Schlüsselstück is
 _, stelle, stueck = schiebe(geheim2, "FREILASSUNG")[0]
 print("Gewinner: Stelle", stelle, "mit dem Schlüsselstück", stueck)
 
+# alle Stellen im Buch, an denen das Schlüsselstück beginnt (startswith(stueck, i) prüft ab Stelle i)
 orte = [i for i in range(len(BUCHSTABEN)) if BUCHSTABEN.startswith(stueck, i)]
 print("Das Stück steht im Buch an der Stelle", orte)
 
@@ -251,15 +289,19 @@ import secrets
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 def zufallsschluessel(n):
-    """n Buchstaben, jeder mit gleicher Wahrscheinlichkeit, aus dem Zufall des Betriebssystems."""
+    """n -> Schlüssel aus n zufälligen Buchstaben, jeder mit gleicher Wahrscheinlichkeit."""
+    # secrets (nicht random) fragt den Zufall beim Betriebssystem an: er ist nicht vorhersagbar.
+    # Der Unterstrich _ sagt, dass wir die Nummer des Durchlaufs nicht brauchen, es zählt nur die n-malige Wiederholung
     return "".join(secrets.choice(ALPHABET) for _ in range(n))
 
 def otp_verschluessele(text):
+    """Text -> (Geheimtext, Schlüssel): frischer Zufallsschlüssel, so lang wie die Nachricht."""
     klartext = normalisiere(text)
     schluessel = zufallsschluessel(len(klartext))       # genau so lang wie die Nachricht, nur dieses eine Mal
     return addiere(klartext, schluessel), schluessel
 
 def otp_entschluessele(geheimtext, schluessel):
+    """(Geheimtext, Schlüssel) -> Klartext."""
     return subtrahiere(geheimtext, schluessel)
 
 geheim, schluessel = otp_verschluessele("Die Fähre legt bei Sonnenaufgang vom Hafen ab")
@@ -274,18 +316,21 @@ Computer arbeiten allerdings nicht mit Buchstaben, sondern mit **Bytes** (Zahlen
 """),
     code('''
 def xor(a, b):
+    """XOR Byte für Byte zwischen a und b (gleich lang) -> neue Bytes."""
+    # x ^ y ist das XOR: jedes Bit des Ergebnisses ist 1 nur dann, wenn die beiden Bits verschieden sind
     return bytes(x ^ y for x, y in zip(a, b))
 
-botschaft = "Ein Schlüssel nur für heute: ÄÖÜß gehen auch.".encode("utf-8")   # Text -> Bytes
-schluessel_bytes = secrets.token_bytes(len(botschaft))                       # echte Zufallsbytes, so lang wie die Botschaft
+botschaft = "Ein Schlüssel nur für heute: ÄÖÜß gehen auch.".encode("utf-8")   # encode macht aus Text Bytes (ä, ö, ü, ß brauchen in UTF-8 zwei)
+schluessel_bytes = secrets.token_bytes(len(botschaft))                       # Zufallsbytes vom Betriebssystem, so lang wie die Botschaft
 
 geheim_bytes = xor(botschaft, schluessel_bytes)
+# .hex(" ") schreibt jedes Byte als zwei Hexadezimalziffern (0-9, a-f), durch Leerzeichen getrennt, damit man es lesen kann
 print("Botschaft:  ", botschaft.hex(" "))
 print("Schlüssel:  ", schluessel_bytes.hex(" "))
 print("Geheimtext: ", geheim_bytes.hex(" "))
 
 zurueck = xor(geheim_bytes, schluessel_bytes)        # dieselbe Operation noch einmal
-print("\\nWieder XOR: ", zurueck.decode("utf-8"))
+print("\\nWieder XOR: ", zurueck.decode("utf-8"))    # decode: von den Bytes zurück zum Text
 print("Gleich?     ", zurueck == botschaft)
 '''),
     md("""
@@ -316,7 +361,8 @@ Wie viele Schlüssel gibt es? Pro Stelle 26, also bei *n* Buchstaben 26 hoch *n*
 from itertools import product
 
 def tausender(zahl):
-    """1234567 -> '1.234.567' (deutsche Schreibweise)."""
+    """Zahl -> Text mit Punkten als Tausendertrenner: 1234567 -> '1.234.567'."""
+    # f"{zahl:,}" setzt Kommas als Trenner (englisch); replace macht daraus deutsche Punkte
     return f"{zahl:,}".replace(",", ".")
 
 for n in (3, 6, 10, 20):
@@ -324,10 +370,12 @@ for n in (3, 6, 10, 20):
 
 # Vollständige Probe mit n = 3: alle 17.576 Schlüssel auf denselben Geheimtext "QXV" angewendet
 geheimtext_klein = "QXV"
+# product(ALPHABET, repeat=3) erzeugt alle Kombinationen aus drei Buchstaben (AAA, AAB, ... ZZZ); "".join macht aus dem Tupel einen Text
 nachrichten = [subtrahiere(geheimtext_klein, "".join(k)) for k in product(ALPHABET, repeat=3)]
 print()
 print("Schlüssel durchprobiert:    ", tausender(len(nachrichten)))
 print("verschiedene Nachrichten:   ", tausender(len(set(nachrichten))))
+# set wirft Doppelte weg: sind es danach noch alle 26^3, kam jede Nachricht genau einmal vor
 print("jede mögliche Nachricht kommt genau einmal vor:", len(set(nachrichten)) == 26 ** 3)
 '''),
     md("""
@@ -364,6 +412,7 @@ print("C1 - C2:      ", gruppen(d))
 print("M1 - M2:      ", gruppen(subtrahiere(m1, m2)))       # (das kennt nur das Notebook)
 print("Dasselbe?     ", d == subtrahiere(m1, m2))
 print("Schlüssel kommt in d nicht mehr vor, nur noch M1 und M2.")
+# enumerate liefert zu jedem Buchstaben auch seine Stelle; A bedeutet Differenz 0, also derselbe Buchstabe in beiden Nachrichten
 print("Stellen mit demselben Buchstaben in beiden Nachrichten (dort steht ein A):", [i for i, x in enumerate(d) if x == "A"])
 '''),
     md("""
@@ -372,7 +421,7 @@ Der Computer probiert beide Möglichkeiten an jeder Stelle und gibt dem **Stück
 """),
     code('''
 def schiebe_zwei(d, wort):
-    """Wort an jeder Stelle in Nachricht 1 oder in Nachricht 2 annehmen und die andere Nachricht dort berechnen."""
+    """Nimmt das Wort an jeder Stelle in Nachricht 1 und in Nachricht 2 an: gibt (Punkte, Stelle, Nachricht, Stück der anderen) zurück, die beste zuerst."""
     treffer = []
     for stelle in range(len(d) - len(wort) + 1):
         stueck = d[stelle:stelle + len(wort)]
@@ -388,7 +437,8 @@ for wort in ["HAUPTMANN", "NORDUFER", "VERLASSEN", "BEWACHT", "DAS"]:
     for p, stelle, in_nachricht, stueck in treffer[:3]:
         andere = 2 if in_nachricht == 1 else 1
         print(f"   Stelle {stelle:2}  Punkte {p:6.2f}  Steht in Nachricht {in_nachricht}, dann lautet Nachricht {andere}: {stueck}")
-    richtig = (1, m1.find(wort)) if wort in m1 else (2, m2.find(wort))       # das weiss nur das Notebook
+    richtig = (1, m1.find(wort)) if wort in m1 else (2, m2.find(wort))       # das weiß nur das Notebook
+    # Platz des richtigen Paares (Nachricht, Stelle) in der Rangliste; index zählt ab 0, deshalb + 1
     platz = [(i, s) for _, s, i, _ in treffer].index((richtig[0], richtig[1])) + 1
     print(f"   richtig: Nachricht {richtig[0]}, Stelle {richtig[1]}, Platz {platz} von {len(treffer)}\\n")
 '''),
@@ -397,25 +447,29 @@ Bei den vier längeren Wörtern liegt oben ein deutsches Stück der **anderen** 
 """),
     code('''
 n = len(c1)
+# zwei Listen mit "·", so lang wie die Nachricht: erratene Stücke tragen wir anstelle der Punkte ein
 wissen = {1: ["·"] * n, 2: ["·"] * n}
 
 def zeige():
+    """Gibt aus, was wir bisher von beiden Nachrichten wissen."""
     print("Nachricht 1:", "".join(wissen[1]))
     print("Nachricht 2:", "".join(wissen[2]))
     print()
 
 def rate(nachricht, stelle, wort):
     """Trägt 'wort' ab 'stelle' in die gegebene Nachricht (1 oder 2) ein; die andere folgt aus d = M1 - M2."""
-    stueck = d[stelle:stelle + len(wort)]
+    stueck = d[stelle:stelle + len(wort)]    # das Stück der Differenz an dieser Stelle
     if nachricht == 1:
         eins, zwei = wort, subtrahiere(wort, stueck)
     else:
         eins, zwei = addiere(wort, stueck), wort
+    # enumerate(..., stelle) zählt ab der Stelle weiter; zip(eins, zwei) paart die Buchstaben beider Nachrichten
     for i, (a, b) in enumerate(zip(eins, zwei), stelle):
         for welche, buchstabe in ((1, a), (2, b)):
             if wissen[welche][i] not in ("·", buchstabe):
                 print(f"Widerspruch an Stelle {i}: Vermutung falsch, nichts eingetragen.")
                 return
+    # kein Widerspruch gefunden: jetzt wirklich eintragen
     for i, (a, b) in enumerate(zip(eins, zwei), stelle):
         wissen[1][i], wissen[2][i] = a, b
     zeige()
@@ -462,10 +516,11 @@ rate(1, 0, "DIE")
 Beide Nachrichten stehen da. Und der Schlüssel? Den brauchten wir nie, aber jetzt kennen wir ihn auch: Geheimtext minus Nachricht.
 """),
     code('''
-m1_gefunden, m2_gefunden = "".join(wissen[1]), "".join(wissen[2])
+m1_gefunden, m2_gefunden = "".join(wissen[1]), "".join(wissen[2])    # von der Liste der Buchstaben zurück zum Text
 print("Nachricht 1 stimmt:", m1_gefunden == m1)
 print("Nachricht 2 stimmt:", m2_gefunden == m2)
 print()
+# ist die Nachricht bekannt, folgt der Schlüssel sofort: Schlüssel = Geheimtext - Nachricht
 print("Der Schlüssel, den wir nie gesucht haben:", gruppen(subtrahiere(c1, m1_gefunden)))
 print("Der echte Schlüssel:                      ", gruppen(schluessel))
 '''),

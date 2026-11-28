@@ -76,33 +76,40 @@ import unicodedata
 
 def normalize(text):
     """Only the capital letters A-Z: no accents, spaces or punctuation."""
+    # NFD splits a letter from its accent ("é" becomes "e" + accent)...
     decomposed = unicodedata.normalize("NFD", text)
+    # ...so by keeping only the letters between A and Z the accent disappears, together with spaces and punctuation
     return "".join(c for c in decomposed.upper() if "A" <= c <= "Z")
 
 def key_order(key):
     """Numbers of the columns in the order in which they are read.
     Equal letters: the one further left comes first."""
     key = normalize(key)
+    # sort the column numbers by (key letter, position): equal letters are told apart by the position, left first
     return sorted(range(len(key)), key=lambda i: (key[i], i))
 
 def encrypt(text, key):
     """Write the text in rows under the key and read the columns in the order of the key."""
     text = normalize(text)
     n = len(normalize(key))
+    # text[column::n] takes every n-th letter starting from `column`: exactly one column of the grid
     return "".join(text[column::n] for column in key_order(key))
 
 def decrypt_with_order(ciphertext, order):
     """Put the columns back, given the order in which they were read."""
     n = len(order)
+    # divmod gives quotient and remainder: complete rows, and how many letters are left over in the last row
     full_rows, extra = divmod(len(ciphertext), n)
     columns, start = {}, 0
-    for column in order:
+    for column in order:                         # the ciphertext holds the columns in reading order: cut it back into pieces
         length = full_rows + (1 if column < extra else 0)  # the first columns are longer
         columns[column] = ciphertext[start:start + length]
         start += length
+    # read the grid row by row; the `if` skips the missing cells of the last, incomplete row
     return "".join(columns[c][r] for r in range(full_rows + 1) for c in range(n) if r < len(columns[c]))
 
 def decrypt(ciphertext, key):
+    """Decrypt with the keyword: work out the reading order from the key, then put the columns back."""
     return decrypt_with_order(ciphertext, key_order(key))
 
 ciphertext = encrypt("The telegram leaves at eight", "TEXT")
@@ -114,13 +121,15 @@ The result `HLAAAGTERESITGLEETEEMVTH` is the worked example from the article. To
 """),
     code('''
 def show_grid(text, key):
+    """Print the grid: key, reading number of each column, then the text in rows."""
     text, key = normalize(text), normalize(key)
     n = len(key)
+    # column number -> its place in the reading order (starting from 1)
     numbers = {col: pos + 1 for pos, col in enumerate(key_order(key))}
     print("  ".join(key))
     print("  ".join(str(numbers[i]) for i in range(n)))
     print("-" * (3 * n - 2))
-    for r in range(0, len(text), n):
+    for r in range(0, len(text), n):          # one row every n letters
         print("  ".join(text[r:r + n]))
 
 show_grid("The telegram leaves at eight", "TEXT")
@@ -144,6 +153,8 @@ Transposition does the opposite: **the letters are the ones we started with**, s
 This is a precious clue: if a cryptogram has the frequencies of an English text but is unreadable, the letters were probably only shuffled.
 
 Let us compare three texts: the original, the same text transposed, and the same text encrypted with Caesar. As a measure we use the chi-squared statistic from part 1: the lower it is, the closer the text is to English frequencies.
+
+For Caesar we turn letters into numbers (**A = 0 ... Z = 25**, using Python's Unicode codes: `ord("A")` is 65, `ord("B")` is 66 and so on) and shift them; `% 26` makes Z + 1 start again from A, as the last line of the next cell shows.
 """),
     code('''
 from collections import Counter
@@ -157,19 +168,37 @@ ENGLISH = {
 }
 
 def frequencies(text):
+    """Percentage of each letter A-Z in the text, as a list of 26 numbers."""
     letters = normalize(text)
-    count = Counter(letters)
+    count = Counter(letters)        # Counter counts how many times each letter appears
     return [100 * count[l] / len(letters) for l in ALPHABET]
 
 def chi_squared(text):
+    """Distance between the frequencies of the text and those of English: the lower, the closer."""
+    # for every letter: (observed - expected)^2 / expected, all added up; zip pairs the two lists letter by letter
     return sum((o - ENGLISH[l]) ** 2 / ENGLISH[l] for o, l in zip(frequencies(text), ALPHABET))
 
 def vowel_share(text):
+    """Percentage of the letters that are vowels."""
     letters = normalize(text)
+    # c in "AEIOU" is True (1) or False (0): summing counts the vowels
     return 100 * sum(c in "AEIOU" for c in letters) / len(letters)
 
+ORD_A = ord("A")   # in Unicode ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def number(letter):
+    """Letter -> number: A = 0, B = 1, ... Z = 25."""
+    return ord(letter) - ORD_A
+
+def letter(n):
+    """Number -> letter. `% 26`: after Z we start again from A."""
+    return chr(n % 26 + ORD_A)
+
 def caesar(text, key):
-    return "".join(chr((ord(c) - 65 + key) % 26 + 65) for c in normalize(text))
+    """Shift every letter by `key` places (Z + 1 gives A again)."""
+    return "".join(letter(number(c) + key) for c in normalize(text))
+
+print("Z shifted by 1:", number("Z"), "+ 1 =", number("Z") + 1, "->", letter(number("Z") + 1))
 
 original = ("Commander, last night we picked up a long message from the enemy radio station. "
             "The text speaks of ships that leave the harbour at dawn and of troops marching toward the border. "
@@ -218,7 +247,10 @@ BIGRAMS = {BIGRAM_LITERAL}
 TOTAL = {BIGRAM_TOTAL}
 
 def score(text):
-    """Sum of the log-probabilities of the bigrams (with +1 on all 676 possible pairs)."""
+    """How much the text looks like English: the higher (less negative) the number, the more it does."""
+    # for every pair of neighbouring letters: probability = (times seen + 1) / (total + 676).
+    # The +1 avoids zero probabilities for pairs never seen. The logarithm turns the product of many
+    # probabilities into a sum, which the computer handles without rounding to zero
     return sum(math.log((BIGRAMS.get(text[i:i + 2], 0) + 1) / (TOTAL + 676))
                for i in range(len(text) - 1))
 
@@ -235,10 +267,11 @@ intercepted = encrypt("The radio station repeats the message every night before 
 print(intercepted, len(intercepted), "letters")
 
 candidates = []
+# permutations(range(6)) generates every possible order of the 6 columns (720 of them)
 for order in permutations(range(6)):
     text = decrypt_with_order(intercepted, list(order))
     candidates.append((score(text), order, text))
-candidates.sort(reverse=True)
+candidates.sort(reverse=True)     # tuples sort by their first element (the score); reverse=True puts the highest on top
 
 print(len(candidates), "orders tried")
 for s, order, text in candidates[:5]:
@@ -257,7 +290,7 @@ for n in (5, 6, 8, 10, 12, 15, 20):
 
 # How long would this computer take? Let us measure the speed on the 720 orders from before.
 import time
-start = time.perf_counter()
+start = time.perf_counter()       # perf_counter is a stopwatch with high resolution
 for order in permutations(range(6)):
     score(decrypt_with_order(intercepted, list(order)))
 per_second = 720 / (time.perf_counter() - start)
@@ -282,13 +315,13 @@ n = 9
 def climb(ciphertext, n, rnd):
     """One climb: swap two columns, keep the swap if the score improves."""
     order = list(range(n))
-    rnd.shuffle(order)
+    rnd.shuffle(order)                           # random starting order: each restart begins from a different place
     best = score(decrypt_with_order(ciphertext, order))
     improved = True
-    while improved:
+    while improved:                              # go on until a whole round of swaps brings no improvement
         improved = False
         for i in range(n):
-            for j in range(i + 1, n):
+            for j in range(i + 1, n):            # every pair of columns (i, j), each pair once
                 order[i], order[j] = order[j], order[i]
                 s = score(decrypt_with_order(ciphertext, order))
                 if s > best:
@@ -298,8 +331,8 @@ def climb(ciphertext, n, rnd):
     return best, order
 
 rnd = random.Random(42)  # fixed seed: same result at every run
-overall_best = (float("-inf"), None)
-for restart in range(1, 61):
+overall_best = (float("-inf"), None)      # minus infinity: any real score is better, so the first climb always wins
+for restart in range(1, 61):              # 60 climbs from 60 different random orders
     s, order = climb(long_text, n, rnd)
     if s > overall_best[0]:
         overall_best = (s, order)
@@ -331,14 +364,16 @@ WORDS = ["STOP", "ARRIVING", "LEAVING", "SOLDIERS", "SHIPS", "SUPPLIES", "RAILWA
          "CONFIRM", "ORDER", "URGENT", "SECRET", "SQUADRON", "MESSAGE"]
 
 rnd = random.Random(1917)
-groups = rnd.sample(range(1000, 10000), len(WORDS))       # a 4-digit group for each word
+groups = rnd.sample(range(1000, 10000), len(WORDS))       # sample draws without repeats: a 4-digit group for each word
 CODEBOOK = dict(zip(WORDS, groups))                        # word -> group (to encode)
 REVERSE_BOOK = {g: w for w, g in CODEBOOK.items()}         # group -> word (to decode)
 
 def encode(sentence):
+    """Sentence -> groups of digits, looking every word up in the codebook."""
     return " ".join(str(CODEBOOK[word]) for word in sentence.split())
 
 def decode(text):
+    """Groups of digits -> sentence, looking every group up in the reversed book."""
     return " ".join(REVERSE_BOOK[int(g)] for g in text.split())
 
 signal = encode("SHIPS ARRIVING HARBOUR TOMORROW STOP")
@@ -361,14 +396,16 @@ for a in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
     PIECES[a] = rnd.randrange(100, 1000)                    # a single letter
     for b in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         PIECES[a + b] = rnd.randrange(10000, 100000)        # a pair of letters
-REVERSE_PIECES = {g: s for s, g in PIECES.items()}
+REVERSE_PIECES = {g: s for s, g in PIECES.items()}         # reversed dictionary: group -> piece
 
 def split_name(name):
     """Cut the name into pairs of letters; a leftover letter stays alone."""
     name = normalize(name)
+    # range(0, len, 2) jumps two letters at a time; the last slice may hold a single letter
     return [name[i:i + 2] for i in range(0, len(name), 2)]
 
 def write_in_pieces(name):
+    """Name -> list of groups, one for each piece of the name."""
     return [PIECES[p] for p in split_name(name)]
 
 pieces = write_in_pieces("Gallipoli")
@@ -392,19 +429,20 @@ times = ["TOMORROW", "TONIGHT"]
 messages = []
 for _ in range(30):
     sentence = [rnd.choice(subjects), rnd.choice(actions), rnd.choice(places), rnd.choice(times), "STOP"]
-    messages.append(encode(" ".join(sentence)).split())     # list of groups
+    messages.append(encode(" ".join(sentence)).split())     # .split() cuts the encoded text into a list of groups
 
 for m in messages[:5]:
     print(" ".join(map(str, m)))
 print("...")
 '''),
     code('''
+# one big Counter over all the groups of all the messages
 everything = Counter(g for m in messages for g in m)
 print("Most frequent groups:")
-for group, times_seen in everything.most_common(5):
+for group, times_seen in everything.most_common(5):      # most_common gives the groups seen most often
     print(f"  {group}: {times_seen} times")
 
-at_the_end = Counter(m[-1] for m in messages)
+at_the_end = Counter(m[-1] for m in messages)      # m[-1] is the last group of the message
 print("\\nLast group of every message:", dict(at_the_end))
 print("First group:", Counter(m[0] for m in messages).most_common(4))
 '''),

@@ -118,26 +118,55 @@ Da pokreneš ćeliju: klikni na nju i pritisni **Shift + Enter**. Možeš da men
 
 Isto kao u članku: slova bez kvačica (đ kao D), svako slovo je broj, **A = 0, B = 1, …, Z = 25**.
 **Šifrovanje** je sabiranje slovo po slovo poruke i ključa; kad se pređe Z, kreće se opet od A (to jest sabira se *modulo* 26).
-**Dešifrovanje** je oduzimanje: šifrat minus ključ. Tri funkcije su dovoljne:
+**Dešifrovanje** je oduzimanje: šifrat minus ključ.
+
+Python zna svako slovo kao Unicode broj: `ord("A")` je 65, `ord("B")` je 66, … `ord("Z")` je 90. Taj broj čuvamo u konstanti `ORD_A`, pa od njega oduzimamo da dobijemo 0 … 25. Dve male funkcije prevode slovo u broj i broj u slovo:
 """),
     code('''
 import unicodedata
 
+ORD_A = ord("A")   # u Unicode-u ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def slovo_u_broj(slovo):
+    """A = 0, B = 1, ... Z = 25."""
+    return ord(slovo) - ORD_A
+
+def broj_u_slovo(broj):
+    """0 = A, 1 = B, ... 25 = Z; % 26: posle Z ponovo počinje A."""
+    return chr(broj % 26 + ORD_A)
+
 def normalizuj(tekst):
     """Samo velika slova A-Z: bez kvačica, razmaka i interpunkcije (đ kao D)."""
+    # đ nema kvačicu koju bi NFD mogao da odvoji, pa ga menjamo ručno
     tekst = tekst.replace("đ", "d").replace("Đ", "D")
+    # NFD odvaja slovo od njegove kvačice ("č" postaje "c" + kvačica)...
     razlozeno = unicodedata.normalize("NFD", tekst)
+    # ...pa, zadržavajući samo slova od A do Z, kvačica nestaje zajedno sa razmacima i interpunkcijom
     return "".join(c for c in razlozeno.upper() if "A" <= c <= "Z")
 
 def saberi(a, b):
-    """Slovo po slovo: (A=0 ... Z=25), posle Z ponovo A."""
-    return "".join(chr((ord(x) + ord(y) - 130) % 26 + 65) for x, y in zip(a, b))
+    """Slovo po slovo: a plus b (A=0 ... Z=25), posle Z ponovo A."""
+    # zip(a, b) uparuje slova na istom mestu u oba teksta: (a[0], b[0]), (a[1], b[1]), ...
+    return "".join(broj_u_slovo(slovo_u_broj(x) + slovo_u_broj(y)) for x, y in zip(a, b))
 
 def oduzmi(a, b):
-    """Slovo po slovo: a minus b (ako je negativno, dodaje se 26)."""
-    return "".join(chr((ord(x) - ord(y)) % 26 + 65) for x, y in zip(a, b))
+    """Slovo po slovo: a minus b (ako je negativno, % 26 dodaje 26)."""
+    # ista šema kao sabiranje, ali sa minusom: dešifrovanje je obrnuta operacija od šifrovanja
+    return "".join(broj_u_slovo(slovo_u_broj(x) - slovo_u_broj(y)) for x, y in zip(a, b))
 
 print(saberi("DAN", "BCD"), oduzmi("EBQ", "BCD"))   # D+B=E, A+C=C, N+D=Q ... pa nazad
+'''),
+    md("""
+Kako to radi na krajnjim slučajevima, A i Z? Posle Z se vraćamo na A, a Pythonov `%` uvek daje rezultat od 0 do 25, čak i kad je račun negativan:
+"""),
+    code('''
+for x, y in [("A", "A"), ("Z", "Z")]:
+    zbir = slovo_u_broj(x) + slovo_u_broj(y)
+    print(f"{x} + {y} -> {slovo_u_broj(x)} + {slovo_u_broj(y)} = {zbir}, {zbir} % 26 = {zbir % 26} -> {broj_u_slovo(zbir)}")
+
+for x, y in [("A", "A"), ("Z", "Z"), ("A", "Z")]:
+    razlika = slovo_u_broj(x) - slovo_u_broj(y)
+    print(f"{x} - {y} -> {slovo_u_broj(x)} - {slovo_u_broj(y)} = {razlika}, {razlika} % 26 = {razlika % 26} -> {broj_u_slovo(razlika)}")
 '''),
     md(f"""
 Za ocenjivanje onoga što izgleda kao srpski tekst trebaće nam **bigrami**, to jest parovi susednih slova: u srpskom su `JE`, `DA`, `NA`, `SE` vrlo česti, a `QX` ili `ZK` ne postoje.
@@ -154,6 +183,9 @@ UKUPNO = @@UKUPNO@@
 
 def ocena(tekst):
     """Prosek log-verovatnoće po paru slova; veće (bliže nuli) = više liči na srpski."""
+    # +1 na svaki par: nikad viđen par ne daje log(0); zato se ukupan broj uvećava za 676 (26 * 26 mogućih parova)
+    # sabiramo logaritme umesto da množimo verovatnoće: proizvod mnogo sitnih brojeva bi se zaokružio na nulu
+    # deljenje sa (len - 1), brojem parova, daje prosek, pa se kratki i dugi nizovi mogu porediti
     return sum(math.log((BIGRAMI.get(tekst[i:i + 2], 0) + 1) / (UKUPNO + 676))
                for i in range(len(tekst) - 1)) / (len(tekst) - 1)
 
@@ -193,12 +225,16 @@ print("ključ REKA:     ", sifrat_kratki[:50], "...")
 def ponovljeni_nizovi(sifrat, duzina=3):
     """Svi nizovi od `duzina` slova koji se pojavljuju bar dvaput, sa pozicijama."""
     pozicije = {}
-    for i in range(len(sifrat) - duzina + 1):
+    for i in range(len(sifrat) - duzina + 1):    # prozor koji klizi za jedno slovo
+        # setdefault pravi praznu listu kad je niz prvi put viđen; zatim beležimo poziciju
         pozicije.setdefault(sifrat[i:i + duzina], []).append(i)
+    # zadržavamo samo nizove viđene bar dvaput
     return {niz: p for niz, p in pozicije.items() if len(p) > 1}
 
 def kasiski(sifrat):
+    """Ispisuje razmake između ponovljenih nizova i koliko ih je deljivo sa 2 ... 10."""
     nizovi = ponovljeni_nizovi(sifrat)
+    # svi parovi pozicija istog niza: razmak = kasnija pozicija minus ranija
     razmaci = sorted(b - a for p in nizovi.values() for k, a in enumerate(p) for b in p[k + 1:])
     print(f"  {len(nizovi)} ponovljenih nizova od tri slova")
     print("  razmaci:", razmaci)
@@ -230,8 +266,10 @@ def klizi(sifrat, rec):
     rec = normalizuj(rec)
     rezultati = []
     for poz in range(len(sifrat) - len(rec) + 1):
+        # da je reč ovde, šifrat minus reč bio bi deo ključa upotrebljen na tom mestu
         deo_kljuca = oduzmi(sifrat[poz:poz + len(rec)], rec)
         rezultati.append((ocena(deo_kljuca), poz, deo_kljuca))
+    # n-torke se sortiraju po prvom elementu (oceni); reverse=True stavlja najvišu ocenu na vrh
     return sorted(rezultati, reverse=True)
 
 # Pretpostavljamo da se u poruci pominje DOČEKAJU (u obliku «dočekaju»).
@@ -244,11 +282,11 @@ print(f"\\nRazlika između prvog i drugog mesta: {rezultati[0][0] - rezultati[1]
     code('''
 import matplotlib.pyplot as plt
 
-po_poziciji = sorted((poz, o) for o, poz, deo in rezultati)
+po_poziciji = sorted((poz, o) for o, poz, deo in rezultati)    # vraćamo redosled po poziciji, za grafikon
 najbolja = rezultati[0][1]
 plt.figure(figsize=(10, 3.5))
 plt.bar([p for p, o in po_poziciji], [o for p, o in po_poziciji],
-        color=["#c9a227" if p == najbolja else "#999" for p, o in po_poziciji])
+        color=["#c9a227" if p == najbolja else "#999" for p, o in po_poziciji])    # jedan zlatan stub za najbolju poziciju, ostali sivi
 plt.title("Ocena dela ključa za DOCEKAJU na svakoj poziciji (viši stub = više liči na srpski)")
 plt.xlabel("pozicija u šifratu")
 plt.ylabel("prosek po paru")
@@ -272,13 +310,14 @@ Sada **produžimo**. Deo ključa koji je izašao, `GLEDADA`, liči na delić re�
 import re
 
 pozicija, deo = rezultati[0][1], rezultati[0][2]
-u_knjizi = [m.start() for m in re.finditer(deo, KLJUC_KNJIGE)]
+u_knjizi = [m.start() for m in re.finditer(deo, KLJUC_KNJIGE)]    # finditer nalazi sva mesta gde se niz javlja u knjizi
 print(f"«{deo}» u knjizi počinje na mestima: {u_knjizi}")
 
 pocetak_kljuca = u_knjizi[0] - pozicija        # gde u knjizi počinje ključ cele poruke
 kljuc = KLJUC_KNJIGE[pocetak_kljuca:pocetak_kljuca + len(SIFRAT)]
 
 for sirina in (0, 6, 15, 30, 100):
+    # max i min drže isečak unutar šifrata (ne ispod 0, ne iznad dužine)
     od, do = max(0, pozicija - sirina), min(len(SIFRAT), pozicija + len("DOCEKAJU") + sirina)
     print(f"{sirina:3} slova sa svake strane:", oduzmi(SIFRAT[od:do], kljuc[od:do]))
 '''),
@@ -297,7 +336,9 @@ import secrets
 
 def nasumican_kljuc(n):
     """n slova A-Z, svako izvučeno nezavisno i sa istom verovatnoćom."""
-    return "".join(chr(65 + secrets.randbelow(26)) for _ in range(n))
+    # secrets (a ne random) traži nasumičnost od operativnog sistema: ne može se predvideti.
+    # Donja crta `_` kaže da nam broj kruga ne treba, važno je samo ponoviti n puta
+    return "".join(broj_u_slovo(secrets.randbelow(26)) for _ in range(n))
 
 poruka = normalizuj("Sastanak je odložen do petka")
 kljuc = nasumican_kljuc(len(poruka))
@@ -319,24 +360,27 @@ Umesto sabiranja modulo 26 računari koriste **XOR** (*isključivo ili*): rezult
     code('''
 for a in (0, 1):
     for b in (0, 1):
-        print(f"{a} XOR {b} = {a ^ b}")
+        print(f"{a} XOR {b} = {a ^ b}")    # ^ je XOR u Pythonu
 
 print()
-print("S =", ord("S"), "=", format(ord("S"), "08b"))
+print("S =", ord("S"), "=", format(ord("S"), "08b"))    # "08b": broj u binarnom zapisu, 8 cifara
 '''),
     code('''
 poruka = "Sastanak je odložen do petka, čuvaj ključeve"
+# encode pretvara tekst u bajtove, a bajtovi su ono što računar zaista šifruje
 bajtovi = poruka.encode("utf-8")           # č, š, ž zauzimaju po dva bajta
 kljuc = secrets.token_bytes(len(bajtovi))  # nasumični bajtovi, jedan za svaki bajt poruke
 
 def xor(a, b):
+    """XOR bajt po bajt između a i b (iste dužine) -> novi bajtovi."""
+    # x ^ y je XOR: svaki bit rezultata je 1 samo ako se dva bita razlikuju
     return bytes(x ^ y for x, y in zip(a, b))
 
 sifrat = xor(bajtovi, kljuc)
-print("šifrat (hex):", sifrat.hex(" "))
+print("šifrat (hex):", sifrat.hex(" "))    # .hex() piše svaki bajt sa dve heksadecimalne cifre (0-9, a-f), da može da se čita
 
 vracen = xor(sifrat, kljuc)
-print("isti ključ još jednom:", vracen.decode("utf-8"))
+print("isti ključ još jednom:", vracen.decode("utf-8"))    # decode: od bajtova nazad u tekst
 print("šifrovanje dvaput vraća poruku?", vracen == bajtovi)
 '''),
     md("""
@@ -361,7 +405,7 @@ def kljuc_za(sifrat, zeljena_poruka):
 
 for zelja in ["Putujemo", "Ostajemo", "Veceramo", "Radujemo", "QXZKWJVB"]:
     k = kljuc_za(sifrat, zelja)
-    assert saberi(normalizuj(zelja), k) == sifrat            # proveri: poruka + ključ = šifrat
+    assert saberi(normalizuj(zelja), k) == sifrat            # assert staje sa greškom ako provera ne važi; proveri: poruka + ključ = šifrat
     print(f"{zelja.upper():10} ključ {k}")
 
 print(f"\\nMogućih ključeva od {len(sifrat)} slova: 26^{len(sifrat)} = {26 ** len(sifrat):,}")
@@ -374,9 +418,10 @@ Ko presreće zna samo dužinu poruke (8 slova). I to možemo da proverimo na mal
 from itertools import product
 
 mali_sifrat = "XQZ"
+# product(..., repeat=3) pravi sve kombinacije od 3 slova (AAA, AAB, ... ZZZ); vitičaste zagrade sa jednim izrazom prave skup, pa duplikata nema
 sve_poruke = {oduzmi(mali_sifrat, "".join(k)) for k in product("ABCDEFGHIJKLMNOPQRSTUVWXYZ", repeat=3)}
 print(f"{26 ** 3} ključeva daje {len(sve_poruke)} različitih poruka od tri slova (svih mogućih: {26 ** 3})")
-print("Među njima su i DAN, NOC, SAT:", {"DAN", "NOC", "SAT"} <= sve_poruke)
+print("Među njima su i DAN, NOC, SAT:", {"DAN", "NOC", "SAT"} <= sve_poruke)    # <= među skupovima: da li su svi sadržani
 '''),
     md("""
 Svaki niz od tri slova se pojavljuje tačno jednom, pa nema načina da se izabere «prava» poruka: **šifrat ne sadrži nikakvu informaciju o poruci** osim dužine. To je Šenonova savršena tajnost.
@@ -423,6 +468,7 @@ def klizi_dve(razlika, rec):
     rezultati = []
     for poz in range(len(razlika) - len(rec) + 1):
         deo = razlika[poz:poz + len(rec)]
+        # oba slučaja odjednom: reč je u poruci 2 (komad poruke 1 = razlika + reč) ili u poruci 1 (komad poruke 2 = reč - razlika)
         for u_poruci, komad in ((2, saberi(deo, rec)), (1, oduzmi(rec, deo))):
             rezultati.append((ocena(komad), poz, u_poruci, komad))
     return sorted(rezultati, reverse=True)
@@ -435,7 +481,7 @@ najbolji = []
 for rec in VEROVATNE:
     rec = normalizuj(rec)
     if len(rec) >= 6:                       # kraće reči daju previše slučajnih pogodaka
-        o, poz, u_poruci, komad = klizi_dve(D, rec)[0]
+        o, poz, u_poruci, komad = klizi_dve(D, rec)[0]    # [0] je prvi, to jest najbolji, rezultat
         najbolji.append((o, rec, poz, u_poruci, komad))
 
 print("Najbolje mesto za svaku reč od bar šest slova, poređano po oceni:")
@@ -447,14 +493,17 @@ for o, rec, poz, u_poruci, komad in sorted(najbolji, reverse=True):
 Uzmimo `STIZEM`, i krenimo korak po korak, pogađajući sve duže reči čas u jednoj poruci, čas u drugoj. Svaka naša pretpostavka daje komad druge poruke; ako se u njemu prepozna reč, pretpostavka je dobra. Funkcija `probaj` prikazuje šta je dosad poznato (`.` je još nepoznato slovo) i javlja ako se neka pretpostavka protivi onome što već znamo.
 """),
     code('''
+# dve liste tačaka, dugačke koliko poruke: kad pogodimo komad, upisujemo ga umesto tačaka
 poznato = {1: ["."] * len(D), 2: ["."] * len(D)}
 
 def probaj(u_poruci, poz, tekst):
     """Pretpostavka: `tekst` je u poruci `u_poruci` na poziciji `poz`. Upisuje tekst i komad druge poruke."""
     tekst = normalizuj(tekst)
     razlika = D[poz:poz + len(tekst)]
+    # poruka 1 = poruka 2 + D, pa je poruka 2 = poruka 1 - D
     drugi = oduzmi(tekst, razlika) if u_poruci == 1 else saberi(razlika, tekst)
-    for i, (a, b) in enumerate(zip(tekst, drugi)):
+    for i, (a, b) in enumerate(zip(tekst, drugi)):    # enumerate daje (redni broj, par slova)
+        # 3 - u_poruci je druga poruka (1 <-> 2)
         for poruka, slovo in ((u_poruci, a), (3 - u_poruci, b)):
             if poznato[poruka][poz + i] not in (".", slovo):
                 raise ValueError(f"Protivi se: poruka {poruka}, slovo {poz + i}")
@@ -482,7 +531,8 @@ Obe poruke su pročitane do 35. slova, a poslednjih sedam slova fali. Dopunimo i
     code('''
 probaj(1, 0, "@@T1C@@")
 
-otvoreno1, otvoreno2 = "".join(poznato[1]), "".join(poznato[2])
+otvoreno1, otvoreno2 = "".join(poznato[1]), "".join(poznato[2])    # od liste slova nazad u tekst
+# kad je poruka poznata, ključ se dobija odmah: ključ = šifrat - poruka
 kljuc1, kljuc2 = oduzmi(C1, otvoreno1), oduzmi(C2, otvoreno2)
 print("ključ iz poruke 1:", kljuc1)
 print("ključ iz poruke 2:", kljuc2)
@@ -498,7 +548,7 @@ Još jedna stvar: sa XOR-om razlika dva šifrata je `M1 XOR M2`, isto bez ključ
     code('''
 b1 = "Sastanak".encode("utf-8")
 b2 = "Poruka!!".encode("utf-8")
-k = secrets.token_bytes(len(b1))
+k = secrets.token_bytes(len(b1))    # isti nasumični ključ za obe poruke: upravo greška koju proučavamo
 c1, c2 = xor(b1, k), xor(b2, k)
 
 print("C1 XOR C2:", xor(c1, c2).hex(" "))
