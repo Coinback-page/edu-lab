@@ -152,8 +152,8 @@ Transpozicija radi suprotno: **slova su ista kao na početku**, pa učestalosti 
 To je dragocen trag: ako kriptogram ima učestalosti srpskog teksta, a ne može da se pročita, slova su verovatno samo pomešana.
 
 Uporedićemo tri teksta: original, isti tekst transponovan i isti tekst šifrovan Cezarom. Kao meru koristimo hi-kvadrat: što je manji, to tekst više liči na srpski po učestalosti slova.
-Tipične učestalosti srpskog izračunali smo sami, na {LETTERS:,} slova romana *Nečista krv* (vidi napomenu na kraju), bez kvačica; slovima Q, W, X i Y damo malu vrednost umesto nule.
-""".replace(",", " ")),
+Tipične učestalosti srpskog izračunali smo sami, na {format(LETTERS, ",").replace(",", " ")} slova romana *Nečista krv* (vidi napomenu na kraju), bez kvačica; slovima Q, W, X i Y damo malu vrednost umesto nule.
+"""),
     code(f'''
 from collections import Counter
 
