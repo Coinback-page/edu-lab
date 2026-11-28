@@ -22,11 +22,15 @@ Notebooks are written in each language of the article, with that language's own 
 
 | Language | Notebook | Article |
 |----------|----------|---------|
+| English | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/en/cryptography/06-columnar-transposition-python.ipynb) · [source](en/cryptography/06-columnar-transposition-python.ipynb) | [article](https://coinback.page/intl/blog/edu/cryptography-part-6/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 | Italiano | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/it/crittografia/06-trasposizione-a-colonne-python.ipynb) · [source](it/crittografia/06-trasposizione-a-colonne-python.ipynb) | [articolo](https://coinback.page/it/blog/edu/crittografia-parte-6/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+| Français | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/fr/cryptographie/06-transposition-en-colonnes-python.ipynb) · [source](fr/cryptographie/06-transposition-en-colonnes-python.ipynb) | [article](https://coinback.page/fr/blog/edu/cryptographie-partie-6/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+| Deutsch | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/de/kryptografie/06-spaltentransposition-python.ipynb) · [source](de/kryptografie/06-spaltentransposition-python.ipynb) | [Artikel](https://coinback.page/de/blog/edu/kryptografie-teil-6/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+| Srpski | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/sr/kriptografija/06-kolonska-transpozicija-python.ipynb) · [source](sr/kriptografija/06-kolonska-transpozicija-python.ipynb) | [članak](https://coinback.page/rs/blog/edu/kriptografija-sesti-deo/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 
 ## How the notebooks are built
 
-`tools/build_caesar.py` (en, it) and `tools/build_caesar_more.py` (fr, de, sr) generate the part 1 notebooks; `tools/build_trasposizione.py` generates part 6 (it).
+`tools/build_caesar.py` (en, it) and `tools/build_caesar_more.py` (fr, de, sr) generate the part 1 notebooks; `tools/build_trasposizione.py` (it) and `tools/build_trasposizione_<lang>.py` (en, fr, de, sr) generate part 6, each with a bigram table from a public-domain novel in that language (`tools/<language>_bigrams.json`).
 French, German and Serbian letter frequencies in `tools/letter_frequencies.json` were computed from five
 Wikipedia articles per language (Rome, Water, History, Mathematics, Music), diacritics removed.
 
