@@ -22,16 +22,26 @@ def caesar(text, key):
     return "".join(out)
 
 
+import itertools
+_ids = itertools.count(1)
+
+
+def _cell_id():
+    return f"cell-{next(_ids):02d}"
+
+
 def md(src):
-    return {"cell_type": "markdown", "metadata": {}, "source": src.strip("\n").splitlines(keepends=True)}
+    return {"cell_type": "markdown", "id": _cell_id(), "metadata": {}, "source": src.strip("\n").splitlines(keepends=True)}
 
 
 def code(src):
-    return {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [],
+    return {"cell_type": "code", "id": _cell_id(), "metadata": {}, "execution_count": None, "outputs": [],
             "source": src.strip("\n").splitlines(keepends=True)}
 
 
 def notebook(cells, lang):
+    for n, cell in enumerate(cells, 1):
+        cell["id"] = f"cell-{n:02d}"
     return {
         "nbformat": 4, "nbformat_minor": 5,
         "metadata": {
