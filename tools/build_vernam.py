@@ -97,19 +97,49 @@ import unicodedata
 
 def normalizza(testo):
     """Solo lettere A-Z maiuscole: niente accenti, spazi o punteggiatura."""
+    # NFD separa la lettera dal suo accento ("è" diventa "e" + accento)...
     scomposto = unicodedata.normalize("NFD", testo)
+    # ...così, tenendo solo le lettere tra A e Z, l'accento sparisce insieme a spazi e punteggiatura
     return "".join(c for c in scomposto.upper() if "A" <= c <= "Z")
+
+ORD_A = ord("A")  # in Unicode ord("A") = 65, ord("B") = 66, ... ord("Z") = 90
+
+def lettera_in_numero(lettera):
+    """A = 0, B = 1, ... Z = 25."""
+    return ord(lettera) - ORD_A
+
+def numero_in_lettera(numero):
+    """0 = A, 1 = B, ... 25 = Z. Il % 26 fa ricominciare da A dopo la Z."""
+    return chr(numero % 26 + ORD_A)
 
 def somma(a, b):
     """Somma lettera per lettera (A = 0 ... Z = 25), ricominciando da A dopo la Z."""
-    return "".join(chr((ord(x) + ord(y) - 130) % 26 + 65) for x, y in zip(a, b))
+    # zip(a, b) affianca le lettere nella stessa posizione dei due testi: (a[0], b[0]), (a[1], b[1]), ...
+    return "".join(numero_in_lettera(lettera_in_numero(x) + lettera_in_numero(y)) for x, y in zip(a, b))
 
 def sottrai(a, b):
-    """Differenza lettera per lettera: a meno b, aggiungendo 26 se il risultato è negativo."""
-    return "".join(chr((ord(x) - ord(y)) % 26 + 65) for x, y in zip(a, b))
+    """Differenza lettera per lettera: a meno b. Se il risultato è negativo, il % 26 di Python lo riporta tra 0 e 25."""
+    # stesso schema della somma, ma con il meno: decifrare è l'operazione inversa di cifrare
+    return "".join(numero_in_lettera(lettera_in_numero(x) - lettera_in_numero(y)) for x, y in zip(a, b))
 
 print(somma("CIAO", "BCDE"))    # C+B, I+C, A+D, O+E
 print(sottrai("DKDS", "BCDE"))  # e indietro
+'''),
+    md("""
+### Il conto, passo per passo
+
+Python conosce le lettere come codici numerici (Unicode): `ord("A")` vale 65, `ord("B")` 66 e così fino a `ord("Z")` = 90. Noi vogliamo A = 0, quindi sottraiamo `ORD_A` e otteniamo il nostro numero da 0 a 25.
+Per tornare indietro, da numero a lettera, si riaggiunge `ORD_A`. Il `% 26` («resto della divisione per 26») fa ricominciare da A dopo la Z.
+Proviamo con i casi estremi: la somma di due A, la somma di due Z (che supera 25 e deve «girare»), le sottrazioni, e una sottrazione che va sotto zero. In Python il `%` dà sempre un risultato da 0 a 25, anche con un numero negativo.
+"""),
+    code('''
+for x, y in [("A", "A"), ("Z", "Z")]:
+    n = lettera_in_numero(x) + lettera_in_numero(y)
+    print(f"{x} + {y}:  {lettera_in_numero(x)} + {lettera_in_numero(y)} = {n},  {n} % 26 = {n % 26}  ->  {numero_in_lettera(n)}")
+
+for x, y in [("A", "A"), ("Z", "Z"), ("A", "Z")]:
+    n = lettera_in_numero(x) - lettera_in_numero(y)
+    print(f"{x} - {y}:  {lettera_in_numero(x)} - {lettera_in_numero(y)} = {n},  {n} % 26 = {n % 26}  ->  {numero_in_lettera(n)}")
 '''),
     md(f"""
 ## 1. Chiave libro: lunga abbastanza, ma non casuale
@@ -132,6 +162,8 @@ n = len(messaggio)
 print(n, "lettere di messaggio")
 
 def ripeti_chiave(chiave, n):
+    """Chiave corta -> chiave lunga n lettere, ripetendola in giro (MURO diventa MUROMUROMURO...)."""
+    # si copia la chiave abbastanza volte da coprire n lettere e poi si taglia il pezzo in più con [:n]
     return (chiave * (n // len(chiave) + 1))[:n]
 
 cifrato_corto = somma(messaggio, ripeti_chiave("MURO", n))
@@ -146,12 +178,15 @@ from collections import defaultdict
 
 def sequenze_ripetute(testo, lunghezza=4):
     """Sequenze di `lunghezza` lettere che compaiono più di una volta, con le posizioni (da 1)."""
-    posizioni = defaultdict(list)
-    for i in range(len(testo) - lunghezza + 1):
+    posizioni = defaultdict(list)    # dizionario che crea da solo una lista vuota per ogni nuova sequenza
+    for i in range(len(testo) - lunghezza + 1):    # una finestra che scorre di una lettera alla volta
         posizioni[testo[i:i + lunghezza]].append(i + 1)
+    # teniamo solo le sequenze viste almeno due volte
     return {s: p for s, p in posizioni.items() if len(p) > 1}
 
 def distanze(ripetute):
+    """Distanze tra tutte le coppie di posizioni di una stessa sequenza, senza doppioni e in ordine."""
+    # le graffe {...} con una sola espressione formano un insieme: i doppioni spariscono da soli
     return sorted({b - a for p in ripetute.values() for a in p for b in p if b > a})
 
 for nome, testo in [("chiave MURO (4 lettere)", cifrato_corto), ("chiave libro", cifrato_libro)]:
@@ -161,6 +196,7 @@ for nome, testo in [("chiave MURO (4 lettere)", cifrato_corto), ("chiave libro",
     for s, p in list(ripetute.items())[:4]:
         print("   ", s, "alle posizioni", p)
     if d:
+        # reduce applica gcd (massimo comun divisore) a tutta la lista; con la chiave corta darà un multiplo di 4
         print("    distanze:", d, "-> massimo comun divisore:", reduce(gcd, d))
     else:
         print("    nessuna distanza da analizzare")
@@ -196,7 +232,10 @@ BIGRAMMI = {BIGRAM_LITERAL}
 TOTALE = {BIGRAM_TOTAL}
 
 def punteggio(testo):
-    """Somma dei log-probabilità dei bigrammi (con +1 su tutte le 676 coppie possibili)."""
+    """Quanto il testo somiglia all'italiano: più il numero è alto (meno negativo), più ci somiglia."""
+    # per ogni coppia di lettere vicine: probabilità = (volte viste + 1) / (totale + 676).
+    # Il +1 evita probabilità zero per le coppie mai viste. Il logaritmo trasforma
+    # il prodotto di tante probabilità in una somma, che il computer gestisce senza arrotondare a zero
     return sum(math.log((BIGRAMMI.get(testo[i:i + 2], 0) + 1) / (TOTALE + 676))
                for i in range(len(testo) - 1))
 
@@ -219,8 +258,10 @@ def scorri_parola(cifrato, parola):
     """Prova la parola in ogni posizione: ritorna (punteggio, posizione da 1, pezzo di chiave), dal migliore."""
     risultati = []
     for i in range(len(cifrato) - len(parola) + 1):
+        # se la parola fosse qui, cifrato - parola darebbe il pezzo di chiave usato in quel punto
         pezzo_di_chiave = sottrai(cifrato[i:i + len(parola)], parola)
         risultati.append((punteggio(pezzo_di_chiave), i + 1, pezzo_di_chiave))
+    # le tuple si ordinano dal primo elemento (il punteggio); reverse=True mette il più alto in cima
     return sorted(risultati, reverse=True)
 
 classifica = scorri_parola(intercettato, "PATTUGLIA")
@@ -236,11 +277,11 @@ Vediamo i punteggi di tutte le posizioni in un grafico: la posizione giusta emer
     code('''
 import matplotlib.pyplot as plt
 
-punti = sorted(classifica, key=lambda r: r[1])
+punti = sorted(classifica, key=lambda r: r[1])    # rimettiamo in ordine di posizione (r[1]) per il grafico
 migliore = classifica[0][1]
 plt.figure(figsize=(10, 3.5))
 plt.bar([r[1] for r in punti], [r[0] for r in punti],
-        color=["#c9a227" if r[1] == migliore else "#999" for r in punti])
+        color=["#c9a227" if r[1] == migliore else "#999" for r in punti])    # una barra oro per la posizione migliore, le altre grigie
 plt.xlabel("posizione della parola PATTUGLIA nel testo cifrato")
 plt.ylabel("punteggio (bigrammi)")
 plt.title("Quale posizione dà un pezzo di chiave in italiano?")
@@ -261,7 +302,7 @@ Se lo troviamo, sappiamo dove parte la chiave e possiamo decifrare **tutto il me
 """),
     code('''
 pezzo = classifica[0][2]
-posizione_nel_libro = LIBRO.find(pezzo)
+posizione_nel_libro = LIBRO.find(pezzo)    # find dà la posizione (da 0) della prima volta che il pezzo compare nel libro
 print("Il pezzo", pezzo, "compare nel libro alla posizione", posizione_nel_libro + 1,
       "- quante volte?", LIBRO.count(pezzo))
 
@@ -296,6 +337,8 @@ ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 def chiave_casuale(n):
     """n lettere estratte a caso dal generatore sicuro del sistema."""
+    # secrets (e non random) chiede il caso al sistema operativo: non è prevedibile.
+    # Il trattino basso `_` dice che il numero del giro non ci serve, conta solo ripetere n volte
     return "".join(secrets.choice(ALFABETO) for _ in range(n))
 
 testo = normalizza("Ci vediamo domani davanti alla biblioteca comunale")
@@ -318,22 +361,26 @@ Qui possiamo cifrare qualunque testo, anche con accenti e spazi, perché lavoria
 """),
     code('''
 def xor(dati, chiave):
+    """XOR byte per byte tra dati e chiave (stessa lunghezza) -> nuovi byte."""
+    # a ^ b è l'XOR: ogni bit del risultato è 1 solo se i due bit sono diversi
     return bytes(a ^ b for a, b in zip(dati, chiave))
 
+# encode trasforma il testo in byte (la "è" occupa due byte in UTF-8); i byte sono ciò che il computer cifra davvero
 messaggio_byte = "Ci vediamo domani, è tutto pronto!".encode("utf-8")
 chiave_byte = secrets.token_bytes(len(messaggio_byte))     # byte casuali dal sistema
 cifrato_byte = xor(messaggio_byte, chiave_byte)
 
+# .hex() scrive ogni byte con due cifre esadecimali (0-9 e a-f), così lo possiamo leggere
 print("Chiave (esadecimale): ", chiave_byte.hex())
 print("Cifrato (esadecimale):", cifrato_byte.hex())
 
 # Cifrare due volte con la stessa chiave riporta al messaggio.
 indietro = xor(cifrato_byte, chiave_byte)
-print("Cifrato due volte:    ", indietro.decode("utf-8"))
+print("Cifrato due volte:    ", indietro.decode("utf-8"))    # decode: dai byte di nuovo al testo
 print("Uguale all'originale?", indietro == messaggio_byte)
 
 # Un byte, bit per bit
-a, k = ord("C"), 0b10110010
+a, k = ord("C"), 0b10110010    # 0b... è un numero scritto in binario; qui ord("C") è il codice della lettera C
 print(f"\\n  C    = {a:08b}\\n  chiave = {k:08b}\\n  XOR  = {a ^ k:08b}   (dove i bit sono diversi, 1)")
 '''),
     md("""
@@ -371,10 +418,11 @@ cifrato4 = somma("NAVE", chiave_casuale(4))
 print("Testo cifrato:", cifrato4)
 
 trovate = {}
+# product(ALFABETO, repeat=4) genera tutte le combinazioni di 4 lettere (AAAA, AAAB, ... ZZZZ)
 for lettere in product(ALFABETO, repeat=4):          # tutte le 456.976 chiavi
-    chiave4 = "".join(lettere)
+    chiave4 = "".join(lettere)    # da tupla di lettere a stringa
     candidato = sottrai(cifrato4, chiave4)
-    if candidato in PAROLE4:
+    if candidato in PAROLE4:    # un insieme (set) controlla l'appartenenza in un attimo
         trovate[candidato] = chiave4
 
 print(f"Chiavi provate: {26**4:,}. Parole della lista ottenute: {len(trovate)} su {len(PAROLE4)}.")
@@ -398,7 +446,7 @@ e resta la differenza dei due messaggi: due testi in italiano intrecciati, non p
     code('''
 M1 = normalizza("Spedite il carico al porto prima di mezzogiorno")
 M2 = normalizza("Il colonnello arriva alla stazione con il treno")
-assert len(M1) == len(M2)
+assert len(M1) == len(M2)    # il controllo si ferma con un errore se i messaggi non sono lunghi uguale
 K = chiave_casuale(len(M1))              # una sola chiave casuale, usata due volte: l'errore
 
 C1 = somma(M1, K)
@@ -447,6 +495,7 @@ Adesso si procede a pezzi: ogni parola che indoviniamo in un messaggio ne svela 
 Teniamo il conto di ciò che sappiamo con due righe, `?` dove non sappiamo ancora. La funzione `prova(parola, posizione, messaggio)` scrive la parola nel messaggio indicato e ricava dall'altro il pezzo corrispondente.
 """),
     code('''
+# due liste di "?" lunghe come il messaggio: man mano che indoviniamo pezzi, li scriviamo al posto dei punti interrogativi
 nota1 = ["?"] * len(D)
 nota2 = ["?"] * len(D)
 
@@ -456,6 +505,7 @@ def prova(parola, posizione, messaggio):
     pezzo = D[i:i + len(parola)]
     if messaggio == 1:
         altra = sottrai(parola, pezzo)
+        # assegniamo a un intervallo (slice) della lista la stringa: Python la scompone lettera per lettera
         nota1[i:i + len(parola)], nota2[i:i + len(parola)] = parola, altra
     else:
         altra = somma(parola, pezzo)
@@ -507,7 +557,8 @@ prova("ILCOLONNELLO", 1, 2)
 Tutte le 40 lettere dei due messaggi sono ricostruite. Verifichiamo con la chiave: sottraendo ciascun messaggio dal suo testo cifrato deve uscire **la stessa sequenza di 40 lettere**, senza senso, ed è la chiave `K`.
 """),
     code('''
-m1_trovato, m2_trovato = "".join(nota1), "".join(nota2)
+m1_trovato, m2_trovato = "".join(nota1), "".join(nota2)    # da lista di lettere a stringa
+# con un messaggio noto la chiave si ricava subito: chiave = cifrato - messaggio
 k_da_1 = sottrai(C1, m1_trovato)
 k_da_2 = sottrai(C2, m2_trovato)
 
