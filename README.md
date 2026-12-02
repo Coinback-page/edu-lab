@@ -74,6 +74,12 @@ Notebooks are written in each language of the article, with that language's own 
 | Srpski | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/sr/kriptografija/06-kolonska-transpozicija-python.ipynb) · [source](sr/kriptografija/06-kolonska-transpozicija-python.ipynb) | [članak](https://coinback.page/rs/blog/edu/kriptografija-sesti-deo/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 | Español | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/es/criptografia/06-transposicion-por-columnas-python.ipynb) · [source](es/criptografia/06-transposicion-por-columnas-python.ipynb) | [artículo](https://coinback.page/es/blog/edu/criptografia-parte-6/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 
+### 7. The Enigma machine: rotors, stepping, never-itself, crib dragging
+
+| Language | Notebook | Article |
+|----------|----------|---------|
+| Italiano | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/it/crittografia/07-macchina-enigma-python.ipynb) · [source](it/crittografia/07-macchina-enigma-python.ipynb) | [articolo](https://coinback.page/it/blog/edu/crittografia-parte-7/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+
 ## Markets
 
 ### 1. Dynamic factor models (why all coins turn red together), simulated data only
@@ -114,7 +120,7 @@ Notebooks are written in each language of the article, with that language's own 
 
 ## How the notebooks are built
 
-`tools/build_caesar.py` (en, it) and `tools/build_caesar_more.py` (fr, de, sr), `tools/build_caesar_es.py` (es) generate the part 1 notebooks; `tools/build_trasposizione.py` (it) and `tools/build_trasposizione_<lang>.py` (en, fr, de, sr) and `tools/build_trasposicion_es.py` (es) generate part 6, `tools/build_vernam.py` (it) and `tools/build_vernam_<lang>.py` generate part 5, each with a bigram table from a public-domain novel in that language (`tools/<language>_bigrams.json`).
+`tools/build_caesar.py` (en, it) and `tools/build_caesar_more.py` (fr, de, sr), `tools/build_caesar_es.py` (es) generate the part 1 notebooks; `tools/build_trasposizione.py` (it) and `tools/build_trasposizione_<lang>.py` (en, fr, de, sr) and `tools/build_trasposicion_es.py` (es) generate part 6, `tools/build_enigma.py` (it) generates part 7 (it also executes a copy to check the asserts), `tools/build_vernam.py` (it) and `tools/build_vernam_<lang>.py` generate part 5, each with a bigram table from a public-domain novel in that language (`tools/<language>_bigrams.json`).
 Part 2 (`tools/build_stego*.py`, shared `tools/stego_engine.py`), part 3 (`tools/build_vigenere*.py`) and part 4 (`tools/build_kasiski*.py`, shared `tools/kasiski_core.py`) follow the same pattern; part 4 encrypts the opening of a public-domain text from Wikisource in each language.
 The Markets notebooks (`tools/build_factor_models*.py`, shared `tools/factor_models_core.py`) and the Networks notebooks (`tools/build_network_time*.py`, shared `tools/nt_core.py`) use simulated data only, with fixed seeds; so do the Neuroscience notebooks (`tools/build_dopamine*.py`, shared `tools/dopamine_core.py`).
 Spanish letter frequencies are the Wikipedia "Letter frequency" table (ñ folded into N), the same the article widgets use. French, German and Serbian letter frequencies in `tools/letter_frequencies.json` were computed from five
