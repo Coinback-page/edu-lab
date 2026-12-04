@@ -1,0 +1,6 @@
+{
+  "demo": {"report": "ZONE OUEST RADIO EN PANNE REPARATION EN COURS AUCUN CONTACT", "crib": "RADIOENPANNE"},
+  "demo_msg2": "Rapport du matin : tout est calme, aucun mouvement",
+  "ex2": {"cipher": "GWFPNKNEMEIPXHNQNJULHDOMONUHUIMDD", "crib": "RIENDENOUVEAU", "rotors": ["I", "II", "V"], "rings": "AGK", "pos": "SZK"},
+  "bonus": {"rotors": ["IV", "I", "III"], "rings": "DKM", "pos": "QXB", "msg": "Rapport de l'après-midi rien de neuf sur le front nord", "crib": "RIENDENEUF"}
+}
