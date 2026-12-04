@@ -57,7 +57,7 @@ IDS = {
     "lsb_plane": "plano_ultimo_bit", "roughness": "irregularidad", "row": "fila", "values": "valores",
     "rough_orig": "irreg_original", "rough_stego": "irreg_con_mensaje",
     "normalize": "normalizar", "decomposed": "descompuesto", "ORD_A": "ORD_A",
-    "letter_to_number": "letra_a_numero", "number_to_letter": "numero_a_letra", "caesar": "cesar",
+    "letter_to_number": "letra_a_numero", "number": "numero", "number_to_letter": "numero_a_letra", "caesar": "cesar",
     "shift": "desplazamiento", "SHIFT": "DESPLAZAMIENTO", "CAE_MESSAGE": "MENSAJE_CESAR", "clean": "limpio",
     "encrypted": "cifrado", "stego2": "con_cifrado", "found": "encontrado", "LONG_TEXT": "TEXTO_LARGO",
     "ones_per_bit": "unos_por_bit", "plain": "en_claro", "caesar_bytes": "bytes_cesar", "rng": "generador",

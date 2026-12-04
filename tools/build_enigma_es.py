@@ -77,7 +77,7 @@ Enigma I (la versión del ejército alemán) tiene:
 
 Cada rotor tiene una **muesca**: cuando pasa por la letra de la muesca, hace avanzar un puesto al rotor de su izquierda. Los cableados son los históricos y son públicos: la seguridad estaba en la clave del día (orden de los rotores, anillos, posiciones, clavijas), no en el secreto de la máquina.
 
-Empecemos por los datos. Para no tener números "mágicos" en el código, damos nombre a las constantes: `ORD_A` es el código numérico de la letra A y `N_LETRAS` el número de letras del alfabeto.
+Empecemos por los datos. Para no tener números «mágicos» en el código, damos nombre a las constantes: `ORD_A` es el código numérico de la letra A y `N_LETRAS` el número de letras del alfabeto.
 """),
     code('''
 import unicodedata
@@ -223,7 +223,7 @@ print(enigma("AAAAA", ("I", "II", "III"), "AAA", "AAA"))
     md("""
 ### Comprobemos que es de verdad Enigma
 
-No basta con que "funcione": una máquina equivocada en un solo cable da textos distintos del original. Comparamos con resultados publicados, que tratamos como **pruebas**: si uno solo no sale, `assert` detiene la celda con un error.
+No basta con que «funcione»: una máquina equivocada en un solo cable da textos distintos del original. Comparamos con resultados publicados, que tratamos como **pruebas**: si uno solo no sale, `assert` detiene la celda con un error.
 
 - con rotores I-II-III, anillos `AAA`, posición `AAA`, cinco pulsaciones de la tecla A dan `BDZGO`;
 - con los anillos `BBB` dan `EWTYX`;
@@ -340,7 +340,7 @@ print(f"Con un cifrado al azar habrían salido unas {LETRAS_TOTALES // N_LETRAS}
 assert coincidencias == 0
 '''),
     md("""
-Cero de 10.000, frente a las unas 385 que esperaríamos si la máquina eligiera al azar. No es suerte: en el reflector y en el tablero de clavijas las letras están unidas **por parejas** (A con Y, B con R...), y una letra no puede estar unida a sí misma. En cada tecla, la máquina entera es un conjunto de 13 intercambios entre letras distintas.
+Cero de 10.000, frente a unas 384 que esperaríamos si la máquina eligiera al azar. No es suerte: en el reflector y en el tablero de clavijas las letras están unidas **por parejas** (A con Y, B con R...), y una letra no puede estar unida a sí misma. En cada tecla, la máquina entera es un conjunto de 13 intercambios entre letras distintas.
 
 ### Ejercicio 1: las clavijas no cambian la regla
 
@@ -350,7 +350,7 @@ El resultado de arriba era con clavijas. ¿Funciona también **sin** ellas (como
 <details>
 <summary>Pista</summary>
 
-Copia la celda anterior y sustituye `clave["clavijas"]` después de generarla: para "ninguna clavija" vale la cadena vacía `""`; para 13 parejas, baraja el alfabeto y toma las parejas con `range(13)`. El resultado debe seguir siendo cero.
+Copia la celda anterior y sustituye `clave["clavijas"]` después de generarla: para «ninguna clavija» vale la cadena vacía `""`; para 13 parejas, baraja el alfabeto y toma las parejas con `range(13)`. El resultado debe seguir siendo cero.
 </details>
 """),
     code('''
@@ -413,7 +413,7 @@ Nota: **la posición verdadera nunca puede descartarse**, pero una posición equ
 
 ### Ejercicio 2: ¿dónde está la palabra probable?
 
-Un mensaje nuevo, cifrado con una clave que aquí **no** te decimos, y una palabra probable que sabemos que está en el texto (como un "sin movimientos" al final de un parte): `SINMOVIMIENTOS`.
+Un mensaje nuevo, cifrado con una clave que aquí **no** te decimos, y una palabra probable que sabemos que está en el texto (como un «sin movimientos» al final de un parte): `SINMOVIMIENTOS`.
 El texto cifrado es este (33 letras):
 
 ```
@@ -452,7 +452,7 @@ verifica(mi_posicion)
     md("""
 Si quieres seguir: la clave del mensaje del ejercicio 2 y su descifrado están en la celda final, al fondo del cuaderno, después de la estadística y del bonus.
 
-### ¿Qué tan fuerte es la prueba? Una estadística
+### ¿Cómo de fuerte es la prueba? Una estadística
 
 La prueba de las coincidencias es útil, pero no es mágica. Con una palabra probable de `L` letras, una posición **equivocada** al azar sobrevive cuando en las `L` columnas las dos letras son distintas. Si las letras fueran aleatorias, cada una es distinta con probabilidad 25/26, así que sobrevive con probabilidad `(25/26)^L`.
 
@@ -557,7 +557,7 @@ Unos pocos segundos (en Colab depende de la máquina). Pero **este es el caso f�
 
 ¿Qué pasa si quitamos las simplificaciones? Multiplicando por lo que no sabemos:
 
-- anillos desconocidos: ×17.576 (aunque el anillo izquierdo cuenta poco: el número real es más bajo);
+- anillos desconocidos: ×676 (26 × 26: el anillo izquierdo no cambia nada);
 - orden de los rotores desconocido: ×60;
 - con 10 clavijas: ×150 billones aproximadamente (150.738.274.937.250).
 
@@ -572,10 +572,10 @@ probadas_por_segundo = N_LETRAS ** N_ROTORES / segundos      # velocidad medida 
 todo = (N_LETRAS ** N_ROTORES) * COMBINACIONES_ANILLOS * ORDENES_ROTORES * CLAVIJAS_10_CABLES
 SEGUNDOS_ANIO = 365 * 24 * 3600
 print(f"Claves totales por probar: {todo:.2e}")
-print(f"A esta velocidad ({probadas_por_segundo:,.0f} por segundo) harían falta {todo / probadas_por_segundo / SEGUNDOS_ANIO:.1e} años")
+print(f"A esta velocidad ({f"{probadas_por_segundo:,.0f}".replace(",", ".")} por segundo) harían falta {todo / probadas_por_segundo / SEGUNDOS_ANIO:.1e} años")
 '''),
     md("""
-Por eso la fuerza bruta no bastaba, ni siquiera con los ordenadores de hoy. Hacían falta el defecto "nunca ella misma", la palabra probable y máquinas como la bombe, que trabajaban con **restricciones**, sin probar las claves una a una.
+Por eso la fuerza bruta no bastaba, ni siquiera con los ordenadores de hoy. Hacían falta el defecto «nunca ella misma», la palabra probable y máquinas como la bombe, que trabajaban con **restricciones**, sin probar las claves una a una.
 
 ## 7. Solución del ejercicio 2
 

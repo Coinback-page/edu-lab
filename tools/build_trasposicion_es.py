@@ -92,7 +92,7 @@ import unicodedata
 
 def normalizar(texto):
     """Solo letras A-Z en mayúsculas: sin acentos, sin espacios, sin signos; la Ñ pasa a N."""
-    # NFD separa la letra de su acento (« é » pasa a « e » + acento; « ñ » pasa a « n » + tilde)...
+    # NFD separa la letra de su acento («é» pasa a «e» + acento; «ñ» pasa a «n» + tilde)...
     descompuesto = unicodedata.normalize("NFD", texto)
     # ...así que, al quedarnos solo con las letras de la A a la Z, el acento desaparece junto con espacios y signos
     return "".join(c for c in descompuesto.upper() if "A" <= c <= "Z")
@@ -141,7 +141,7 @@ def mostrar_cuadricula(texto, clave):
     """Muestra la cuadrícula: la clave, el número de orden de cada columna y el texto escrito en filas."""
     texto, clave = normalizar(texto), normalizar(clave)
     n = len(clave)
-    # enumerate da (posición, columna) en el orden de lectura: de ahí sacamos « la columna X se lee en N-ésimo lugar »
+    # enumerate da (posición, columna) en el orden de lectura: de ahí sacamos «la columna X se lee en N-ésimo lugar»
     numeros = {col: pos + 1 for pos, col in enumerate(orden_clave(clave))}
     print("  ".join(clave))
     print("  ".join(str(numeros[i]) for i in range(n)))
@@ -291,7 +291,7 @@ candidatos = []
 for orden in permutations(range(6)):
     texto = descifrar_con_orden(interceptado, list(orden))
     candidatos.append((puntuacion(texto), orden, texto))
-candidatos.sort(reverse=True)    # de la puntuación más alta a la más baja: el primero es el orden más « español »
+candidatos.sort(reverse=True)    # de la puntuación más alta a la más baja: el primero es el orden más «español»
 
 print(len(candidatos), "órdenes probados")
 for p, orden, texto in candidatos[:5]:
@@ -306,7 +306,7 @@ Con 6 columnas funciona. ¿Y con 8, 10, 15?
 from math import factorial
 
 for n in (5, 6, 8, 10, 12, 15, 20):
-    print(f"{n:2} columnas: {factorial(n):>27,} órdenes")
+    print(f"{n:2} columnas: {factorial(n):>27,} órdenes".replace(",", "."))
 
 # ¿Cuánto tardaría este ordenador? Midamos la velocidad con los 720 órdenes de antes.
 import time
@@ -314,8 +314,9 @@ inicio = time.perf_counter()
 for orden in permutations(range(6)):
     puntuacion(descifrar_con_orden(interceptado, list(orden)))
 por_segundo = 720 / (time.perf_counter() - inicio)
-print(f"\\nUnos {por_segundo:,.0f} candidatos por segundo.")
-print(f"15 columnas: unos {factorial(15) / por_segundo / 3600 / 24 / 365:,.0f} años de cálculo.")
+print(f"\\nUnos {por_segundo:,.0f} candidatos por segundo.".replace(",", "."))
+años = round(factorial(15) / por_segundo / 3600 / 24 / 365)
+print(f"15 columnas: unos {años:,} {'año' if años == 1 else 'años'} de cálculo.".replace(",", "."))
 '''),
     md("""
 Con 10 columnas ya son 3,6 millones de órdenes; con 15, más de un billón (un millón de millones). La fuerza bruta se acaba.
@@ -335,7 +336,7 @@ n = 9
 def escalar(cifrado, n, azar):
     """Una escalada: intercambia dos columnas y se queda con el cambio si la puntuación mejora."""
     orden = list(range(n))
-    azar.shuffle(orden)    # partimos de un orden al azar: cada « reinicio » arranca de un punto distinto
+    azar.shuffle(orden)    # partimos de un orden al azar: cada «reinicio» arranca de un punto distinto
     mejor = puntuacion(descifrar_con_orden(cifrado, orden))
     mejorado = True
     # repetimos las rondas de intercambios mientras al menos uno mejore la puntuación (si no, hemos llegado a la cima)
@@ -352,7 +353,7 @@ def escalar(cifrado, n, azar):
     return mejor, orden
 
 azar = random.Random(42)  # semilla fija: mismo resultado en cada ejecución
-# La escalada puede detenerse en una « colina » baja (un máximo local): por eso la repetimos 60 veces
+# La escalada puede detenerse en una «colina» baja (un máximo local): por eso la repetimos 60 veces
 # desde puntos de partida al azar (reinicios) y nos quedamos con el mejor resultado
 mejor_absoluto = (float("-inf"), None)
 for reinicio in range(1, 61):
@@ -461,7 +462,7 @@ for m in mensajes[:5]:
 print("...")
 '''),
     code('''
-# un solo Counter sobre todos los grupos de todos los mensajes (dos « for » anidados: primero los mensajes, luego los grupos)
+# un solo Counter sobre todos los grupos de todos los mensajes (dos «for» anidados: primero los mensajes, luego los grupos)
 todos = Counter(g for m in mensajes for g in m)
 print("Grupos más frecuentes:")
 for grupo, veces in todos.most_common(5):
@@ -486,7 +487,7 @@ Esta es la diferencia de fondo:
 | | Código | Cifrado |
 |---|---|---|
 | Qué sustituye | palabras enteras, por grupos de números | letras, o una mezcla de letras |
-| Hace falta | un libro (el « diccionario » secreto) | una regla y una clave |
+| Hace falta | un libro (el «diccionario» secreto) | una regla y una clave |
 | Se rompe con | las frecuencias de los grupos y el contexto, para reconstruir el libro | las frecuencias de las letras, los bigramas, pruebas con la clave |
 | Punto débil | mucho tráfico = libro descubierto; palabras que faltan y se escriben por trozos | claves cortas o mensajes largos |
 

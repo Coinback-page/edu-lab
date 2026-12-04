@@ -90,7 +90,7 @@ ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 def normalizar(texto):
     # guardamos la ñ aparte para que la descomposición no la convierta en n + tilde y se pierda
     texto = texto.replace("ñ", "\\x01").replace("Ñ", "\\x01")
-    # NFD separa la letra de su tilde (« é » se vuelve « e » + tilde)...
+    # NFD separa la letra de su tilde («é» se vuelve «e» + tilde)...
     descompuesto = unicodedata.normalize("NFD", texto)
     # ...así que, al quedarnos solo con A-Z, la tilde desaparece junto con espacios y signos; la ñ guardada vuelve como N
     return "".join("N" if c == "\\x01" else c for c in descompuesto.upper() if "A" <= c <= "Z" or c == "\\x01")
@@ -132,7 +132,7 @@ for x, y in [("A", "A"), ("Z", "Z"), ("A", "Z")]:
     print(f"{x} - {y} -> {letra_a_numero(x)} - {letra_a_numero(y)} = {dif} ; {dif} % 26 = {dif % 26} -> {numero_a_letra(dif)}")
 '''),
     code(f'''
-# Recuento de pares de letras en el Quijote (M. de Cervantes, 1605), capítulos I-XX, texto de Wikisource en español.
+# Recuento de pares de letras en el Quijote (M. de Cervantes, 1605), texto completo del Proyecto Gutenberg (n.º 2000), unos 1,65 millones de letras.
 BIGRAMAS = {BIGRAM_LITERAL}
 TOTAL = {BIGRAM_TOTAL}
 
@@ -141,10 +141,10 @@ def puntuacion(texto):
     total = 0.0
     for i in range(len(texto) - 1):    # ventana de dos letras que avanza de letra en letra
         # probabilidad = (veces vistas + 1) / (total + 676); el +1 evita una probabilidad cero para los pares jamás vistos
-        proba = (BIGRAMAS.get(texto[i:i + 2], 0) + 1) / (TOTAL + 676)
+        probabilidad = (BIGRAMAS.get(texto[i:i + 2], 0) + 1) / (TOTAL + 676)
         # el logaritmo convierte el producto de muchas probabilidades en una suma, sin redondeos a cero;
-        # 676 * proba compara con el azar y max(-2.0, ...) limita el efecto de un par rarísimo
-        total += max(-2.0, math.log(676 * proba))
+        # 676 * probabilidad compara con el azar y max(-2.0, ...) limita el efecto de un par rarísimo
+        total += max(-2.0, math.log(676 * probabilidad))
     return total / (len(texto) - 1)
 
 for prueba in ["ELPROFESORENTRO", "RTLPOEOREFESNOR", "QXZKWJVBNMPLTRSX"]:
@@ -289,7 +289,7 @@ import random
 
 # Sin entrada -> ocho números sacados con `random` a partir de la semilla 1.
 def sacar_con_semilla():
-    generador = random.Random(1)          # la « semilla » es 1
+    generador = random.Random(1)          # la «semilla» es 1
     # el guion bajo `_` indica que el número de vuelta no se usa: solo repetimos 8 veces
     return [generador.randrange(26) for _ in range(8)]
 
@@ -323,7 +323,7 @@ Con bytes podemos incluso conservar tildes y signos de puntuación.
 """),
     code('''
 texto = "¡Nos vemos en la estación el sábado a mediodía!"
-octetos = texto.encode("utf-8")              # encode: de texto a bytes; las letras con tilde (y « ¡ ») ocupan dos
+octetos = texto.encode("utf-8")              # encode: de texto a bytes; las letras con tilde (y «¡») ocupan dos
 clave_octetos = secrets.token_bytes(len(octetos))    # bytes aleatorios que da el sistema
 
 # Datos y clave (misma longitud) -> bytes nuevos, resultado de hacer XOR byte a byte.
@@ -446,7 +446,7 @@ Las frases que no están en ninguno de los dos mensajes (HOSPITALMILITAR, HAYQUE
 Pongamos todos los trozos en dos líneas: un punto por cada letra que aún no conocemos.
 """),
     code('''
-# dos listas de « . » tan largas como el mensaje: iremos escribiendo en ellas los trozos
+# dos listas de «.» tan largas como el mensaje: iremos escribiendo en ellas los trozos
 conocido = {1: ["."] * len(m1), 2: ["."] * len(m1)}
 
 # Mensaje (1 o 2), posición y trozo -> escribe el trozo en ese mensaje a partir de la posición.

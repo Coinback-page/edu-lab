@@ -210,7 +210,7 @@ Si ordenamos por número de Lamport y, en caso de empate, por ordenador, obtenem
     "l_x_delay": "retardo de ida y vuelta (ms)", "l_y_error_ms": "error de la estimación (ms)",
     "l_t_ntp": "Cuanto más lento es el viaje, más incierta es la estimación",
     "c_extra": "el camino de vuelta es siempre 80 milisegundos más lento",
-    "c_biased": "los mismos intercambios de antes, pero con la vuelta siempre más lenta",
+    "c_biased": "otra tanda de intercambios (con otra semilla), pero con la vuelta siempre más lenta",
     "c_expected": "el error esperado: la mitad de la diferencia entre ida y vuelta, con signo menos",
     "l_b_expected": "Error previsto:", "l_b_mean": "Error medio:", "l_b_best": "Error del intercambio más rápido:",
 
@@ -289,4 +289,5 @@ Si ordenamos por número de Lamport y, en caso de empate, por ordenador, obtenem
 }
 
 if __name__ == "__main__":
+    nt_core.CODE_NTP = nt_core.CODE_NTP.replace('label="± delay / 2"', 'label="± retardo / 2"')
     nt_core.build(L, OUT)
