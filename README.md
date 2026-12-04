@@ -85,6 +85,12 @@ Notebooks are written in each language of the article, with that language's own 
 | Srpski | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/sr/kriptografija/07-masina-enigma-python.ipynb) · [source](sr/kriptografija/07-masina-enigma-python.ipynb) | [članak](https://coinback.page/rs/blog/edu/kriptografija-sedmi-deo/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 | Español | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/es/criptografia/07-maquina-enigma-python.ipynb) · [source](es/criptografia/07-maquina-enigma-python.ipynb) | [artículo](https://coinback.page/es/blog/edu/criptografia-parte-7/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 
+### 8. The Lorenz machine: 5-bit code, XOR, wheels that repeat, Tutte's period by rows
+
+| Language | Notebook | Article |
+|----------|----------|---------|
+| Italiano | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/it/crittografia/08-macchina-lorenz-python.ipynb) · [source](it/crittografia/08-macchina-lorenz-python.ipynb) | [articolo](https://coinback.page/it/blog/edu/crittografia-parte-8/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+
 ## Markets
 
 ### 1. Dynamic factor models (why all coins turn red together), simulated data only
