@@ -96,6 +96,12 @@ Notebooks are written in each language of the article, with that language's own 
 | Srpski | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/sr/kriptografija/08-masina-lorenz-python.ipynb) · [source](sr/kriptografija/08-masina-lorenz-python.ipynb) | [članak](https://coinback.page/rs/blog/edu/kriptografija-osmi-deo/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 | Español | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/es/criptografia/08-maquina-lorenz-python.ipynb) · [source](es/criptografia/08-maquina-lorenz-python.ipynb) | [artículo](https://coinback.page/es/blog/edu/criptografia-parte-8/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
 
+### 9. Digital steganography: pixels as numbers, bit planes, capacity, the least significant bit
+
+| Language | Notebook | Article |
+|----------|----------|---------|
+| Italiano | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Coinback-page/edu-lab/blob/main/it/crittografia/09-steganografia-digitale-python.ipynb) · [source](it/crittografia/09-steganografia-digitale-python.ipynb) | [articolo](https://coinback.page/it/blog/edu/crittografia-parte-9/?utm_source=github&utm_medium=readme&utm_campaign=edu-crypto) |
+
 ## Markets
 
 ### 1. Dynamic factor models (why all coins turn red together), simulated data only
